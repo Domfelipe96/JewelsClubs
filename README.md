@@ -13,8 +13,8 @@ retornam 404.
 > Site oficial: https://domfelipe96.github.io/JewelsClubs/
 > API: https://jewelsclubs-api.onrender.com
 >
-> O login só é habilitado no frontend (`API_CONFIGURED`) depois que a API
-> oficial responde em produção.
+> Cadastro liberado: a API oficial está no ar e o frontend aponta para ela
+> (`API_CONFIGURED: true` em `config.js`).
 
 ## Estrutura
 

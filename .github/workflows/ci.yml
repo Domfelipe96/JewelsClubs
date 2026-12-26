@@ -51,6 +51,9 @@ jobs:
         run: |
           node --check app.js
           node --check config.js
+          # Cadastro liberado: frontend apontando para a API oficial no ar.
+          grep -q 'API_URL: "https://jewelsclubs-api.onrender.com"' config.js
+          grep -q 'API_CONFIGURED: true' config.js
           test "$(find assets -maxdepth 1 -name '*.png' | wc -l)" -eq 24
           for clube in flamengo corinthians sao-paulo santos gremio cruzeiro atletico-mg \
             criciuma botafogo vasco bayern-de-munique liverpool arsenal chelsea psg \
