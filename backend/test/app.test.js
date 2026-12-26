@@ -218,9 +218,9 @@ test("ligas nunca misturadas, slots distintos e whitelist exata de 24 clubes", a
   assert.equal(game.CLUB_IDS.length, 24);
   assert.deepEqual([...game.CLUB_IDS].sort(), [
     "arsenal", "atletico-mg", "barcelona", "bayern-de-munique", "borussia-dortmund",
-    "botafogo", "celtic", "chelsea", "corinthians", "cruzeiro", "flamengo",
-    "fluminense", "gremio", "inter-de-milao", "juventus", "liverpool", "manchester-city",
-    "milan", "psg", "real-madrid", "santos", "sao-paulo", "tottenham", "vasco",
+    "botafogo", "chelsea", "corinthians", "criciuma", "cruzeiro", "flamengo",
+    "gremio", "inter-de-milao", "juventus", "liverpool", "manchester-city",
+    "milan", "psg", "real-madrid", "roma", "santos", "sao-paulo", "tottenham", "vasco",
   ].sort());
   assert.equal(game.CLUBS.filter((c) => c.league === "brasileira").length, 10);
   assert.equal(game.CLUBS.filter((c) => c.league === "europeia").length, 14);

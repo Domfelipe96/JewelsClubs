@@ -12,10 +12,10 @@ Whitelist fechada de 24 clubes (ids slug). Ligas **nunca misturadas**
 numa partida: a liga é sorteada no servidor e todos os clubes vêm dela.
 
 - **Brasileira (10):** flamengo, corinthians, sao-paulo, santos, gremio,
-  cruzeiro, atletico-mg, fluminense, botafogo, vasco.
+  cruzeiro, atletico-mg, criciuma, botafogo, vasco.
 - **Europeia (14):** bayern-de-munique, liverpool, arsenal, chelsea, psg,
   inter-de-milao, manchester-city, barcelona, real-madrid, tottenham,
-  juventus, milan, borussia-dortmund, celtic.
+  juventus, milan, borussia-dortmund, roma.
 
 ## Slots de cor
 
@@ -33,9 +33,9 @@ mesmo com 7 clubes. Cada liga tem 8 slots disponíveis.
 | azul-claro | gremio | manchester-city |
 | azul | cruzeiro | chelsea, psg |
 | dourado | atletico-mg | — |
-| verde | fluminense | celtic |
 | vinho | — | barcelona |
-| amarelo | — | borussia-dortmund |
+| amarelo | criciuma | borussia-dortmund |
+| laranja | — | roma |
 
 ## Dificuldade
 

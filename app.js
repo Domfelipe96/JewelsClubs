@@ -9,7 +9,7 @@
    slot = família de cor predominante. Em cada rodada entra no máximo
    um clube por slot, para as peças serem sempre distinguíveis.
    Brasil tem 6 slots (perfeito para o Normal). Europa tem 8 slots.
-   Dois clubes brasileiros ficam fora, a pedido do criador. */
+   Clubes removidos a pedido do criador não entram no sorteio nem na coleção. */
 var CLUBS = [
   // Brasil
   { id: "flamengo",     name: "Flamengo",          league: "br", slot: "vermelho", color: "#c8102e", color2: "#8f0a20" },
@@ -21,7 +21,7 @@ var CLUBS = [
   { id: "atletico-mg",  name: "Atlético-MG",       league: "br", slot: "preto",    color: "#2b303c", color2: "#171a21" },
   { id: "botafogo",     name: "Botafogo",          league: "br", slot: "preto",    color: "#14161c", color2: "#05060a" },
   { id: "vasco",        name: "Vasco",             league: "br", slot: "preto",    color: "#454d5c", color2: "#2c323d" },
-  { id: "fluminense",   name: "Fluminense",        league: "br", slot: "grena",    color: "#6e1423", color2: "#470c16" },
+  { id: "criciuma",     name: "Criciúma",          league: "br", slot: "amarelo",  color: "#f7c500", color2: "#d9a800", light: true },
   // Europa (elite)
   { id: "bayern-de-munique",           name: "Bayern de Munique", league: "eu", slot: "vermelho", color: "#dc052d", color2: "#9c0420" },
   { id: "liverpool",        name: "Liverpool",         league: "eu", slot: "vermelho", color: "#b30d2e", color2: "#7c0920" },
@@ -36,7 +36,7 @@ var CLUBS = [
   { id: "juventus",         name: "Juventus",          league: "eu", slot: "branco",   color: "#f2f2f2", color2: "#cfcfcf", light: true },
   { id: "milan",            name: "Milan",             league: "eu", slot: "vinho",    color: "#8a0f1d", color2: "#570912" },
   { id: "borussia-dortmund",name: "Borussia Dortmund", league: "eu", slot: "amarelo",  color: "#f7c500", color2: "#d9a800", light: true },
-  { id: "celtic",           name: "Celtic",            league: "eu", slot: "verde",    color: "#018749", color2: "#015c31" }
+  { id: "roma",             name: "Roma",              league: "eu", slot: "laranja",  color: "#e86a17", color2: "#b94a08" }
 ];
 var CLUB_BY_ID = {};
 CLUBS.forEach(function (c) { CLUB_BY_ID[c.id] = c; });
@@ -700,7 +700,7 @@ if (typeof document !== "undefined") {
   }
 
   /* ---------- Telas de acesso (login obrigatório) ---------- */
-  var HERO_CLUBS = ["flamengo", "corinthians", "barcelona", "real-madrid", "gremio", "celtic", "borussia-dortmund", "santos"];
+  var HERO_CLUBS = ["flamengo", "corinthians", "barcelona", "real-madrid", "gremio", "roma", "borussia-dortmund", "santos"];
   function heroHtml() {
     return '<section class="hero">' +
       "<h1>Jewels <span class=\"gold\">Clubs</span></h1>" +
@@ -1009,7 +1009,7 @@ if (typeof document !== "undefined") {
       "<p>Borda dourada. Ao combinar, limpa a fileira inteira (↔) ou a coluna inteira (↕).</p></div></div>" +
       '<div class="howto-item">' + sample("chelsea", "◎") + "<div><strong>L ou T = Bomba</strong>" +
       "<p>Forme um L ou T do mesmo escudo. Ao combinar, explode uma área 3x3.</p></div></div>" +
-      '<div class="howto-item">' + sample("celtic", "✕") + "<div><strong>Quadrado 2x2 = Diagonal X</strong>" +
+      '<div class="howto-item">' + sample("roma", "✕") + "<div><strong>Quadrado 2x2 = Diagonal X</strong>" +
       "<p>Quatro escudos iguais em quadrado. Ao combinar, limpa as duas diagonais.</p></div></div>" +
       '<div class="howto-item">' + sample("real-madrid", "★") + "<div><strong>5 em linha = Bola de Ouro</strong>" +
       "<p>Troque com um escudo vizinho (ou combine) para limpar todos daquele escudo, em cadeia.</p></div></div>" +
@@ -2265,7 +2265,7 @@ if (typeof document !== "undefined") {
       : '<div class="notice" style="margin-top:14px">⚠️ Não foi possível salvar a pontuação no servidor' +
         (result.saveError ? " (" + esc(result.saveError) + ")" : "") + ". Ela valeu nesta sessão.</div>";
     var nextLevelBtn = (result.mode === "levels" && result.objectiveMet && result.level < LEVELS.length)
-      ? '<button type="button" class="btn btn-green" id="nextLevelBtn">Próxima fase ▶</button>' : "";
+      ? '<button type="button" class="btn btn-turquoise" id="nextLevelBtn">Próxima fase ▶</button>' : "";
     modalRoot.innerHTML =
       '<div class="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="Resultado da partida">' +
       "<h2>" + title + "</h2><p style=\"color:var(--muted);margin:0\">" + subtitle + "</p>" +

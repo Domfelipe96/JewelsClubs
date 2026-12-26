@@ -17,7 +17,7 @@ const CLUBS = [
   { id: "gremio", name: "Grêmio", league: "brasileira", colorSlot: "azul-claro" },
   { id: "cruzeiro", name: "Cruzeiro", league: "brasileira", colorSlot: "azul" },
   { id: "atletico-mg", name: "Atlético-MG", league: "brasileira", colorSlot: "dourado" },
-  { id: "fluminense", name: "Fluminense", league: "brasileira", colorSlot: "verde" },
+  { id: "criciuma", name: "Criciúma", league: "brasileira", colorSlot: "amarelo" },
   { id: "botafogo", name: "Botafogo", league: "brasileira", colorSlot: "preto" },
   { id: "vasco", name: "Vasco", league: "brasileira", colorSlot: "branco" },
   // Liga europeia (14)
@@ -34,7 +34,7 @@ const CLUBS = [
   { id: "juventus", name: "Juventus", league: "europeia", colorSlot: "preto" },
   { id: "milan", name: "Milan", league: "europeia", colorSlot: "vermelho" },
   { id: "borussia-dortmund", name: "Borussia Dortmund", league: "europeia", colorSlot: "amarelo" },
-  { id: "celtic", name: "Celtic", league: "europeia", colorSlot: "verde" },
+  { id: "roma", name: "Roma", league: "europeia", colorSlot: "laranja" },
 ];
 
 const CLUB_IDS = CLUBS.map((c) => c.id);

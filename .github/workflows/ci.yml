@@ -53,15 +53,22 @@ jobs:
           node --check config.js
           test "$(find assets -maxdepth 1 -name '*.png' | wc -l)" -eq 24
           for clube in flamengo corinthians sao-paulo santos gremio cruzeiro atletico-mg \
-            fluminense botafogo vasco bayern-de-munique liverpool arsenal chelsea psg \
+            criciuma botafogo vasco bayern-de-munique liverpool arsenal chelsea psg \
             inter-de-milao manchester-city barcelona real-madrid tottenham juventus \
-            milan borussia-dortmund celtic; do
+            milan borussia-dortmund roma; do
             test -s "assets/$clube.png" || { echo "Falta escudo $clube"; exit 1; }
           done
-          if grep -Eiq 'palmeiras|internacional' app.js backend/src/game.js; then
+          if grep -Eiq 'palmeiras|internacional|celtic|fluminense' app.js backend/src/game.js docs/regras-do-jogo.md assets/CREDITOS.md; then
             echo "Clube removido por Felipe reapareceu."
             exit 1
           fi
+          # Sem simbolos nem acentos verdes na interface do jogo:
+          # destaques usam turquesa/petroleo e dourado.
+          if grep -Eiq 'btn-green|#2ee6a8|#3df0b4|#14b981|46,230,168|slot: "verde"|colorSlot: "verde"' app.js styles.css backend/src/game.js; then
+            echo "Acento verde na interface nao deve voltar."
+            exit 1
+          fi
+          test ! -e assets/celtic.png && test ! -e assets/fluminense.png
           # Sem nomes nem fileira de escudos dos clubes abaixo do tabuleiro
           # na partida em andamento, em nenhum modo ou dificuldade.
           if sed -n '/function renderGame/,/function pieceInnerHtml/p' app.js | grep -Eq 'match-clubs|miniPiece|crestImg|hero-crests|club-strip|club-row|clubs-row|crest-row|game\.clubs\.map'; then
