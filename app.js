@@ -606,7 +606,26 @@ if (typeof document !== "undefined") {
     toastTimer = setTimeout(function () { toastEl.hidden = true; }, ms || 3200);
   }
   function crestImg(clubId, alt) {
-    return '<img src="assets/' + clubId + '.png" alt="' + esc(alt || "") + '" loading="lazy" draggable="false">';
+    return '<img src="assets/' + clubId + '.png" alt="' + esc(alt || "") + '" loading="eager" decoding="async" draggable="false">';
+  }
+  // Pré-carrega e decodifica os escudos da rodada antes de as peças entrarem,
+  // para nenhuma peça nova engasgar ao cair no tabuleiro.
+  var crestCache = {};
+  function preloadCrests(clubIds) {
+    return Promise.all((clubIds || []).map(function (clubId) {
+      if (!crestCache[clubId]) {
+        crestCache[clubId] = new Promise(function (resolve) {
+          var img = new Image();
+          img.onload = function () {
+            if (img.decode) img.decode().then(resolve, resolve);
+            else resolve();
+          };
+          img.onerror = resolve;
+          img.src = "assets/" + clubId + ".png";
+        });
+      }
+      return crestCache[clubId];
+    }));
   }
   function miniPiece(clubId, extraClass) {
     var club = CLUB_BY_ID[clubId];
@@ -1409,8 +1428,11 @@ if (typeof document !== "undefined") {
     featuredClub: null, marked: {}, markedTotal: 0, markedCleared: 0,
     collectedFeatured: 0, selected: null, hintCells: null, hintTimer: null,
     pieceEls: {}, stats: null, finished: false, dailyDate: null,
-    starting: false, matchSeq: 0
+    starting: false, matchSeq: 0, queuedSwap: null
   };
+  // Pacote de velocidade (26/12/2026): tempos ~30% mais curtos que os
+  // anteriores (troca 150, inválida 160, explosão 190, queda 300).
+  var TIMING = { swap: 105, invalid: 112, clear: 133, fall: 210 };
   function freshMatchStats() {
     return {
       maxCombo: 0,
@@ -1507,6 +1529,7 @@ if (typeof document !== "undefined") {
     game.featuredClub = featuredClub;
     game.collectedFeatured = 0;
     game.selected = null;
+    game.queuedSwap = null;
     game.hintCells = null;
     game.pieceEls = {};
     game.stats = freshMatchStats();
@@ -1522,9 +1545,13 @@ if (typeof document !== "undefined") {
       chosen.forEach(function (pos) { game.marked[Engine.key(pos[0], pos[1])] = true; });
       game.markedTotal = chosen.length;
     }
-    renderGame();
-    startTimerIfNeeded();
-    scheduleHint();
+    var setupSeq = game.matchSeq;
+    preloadCrests(clubs).then(function () {
+      if (setupSeq !== game.matchSeq || !game.active) return;
+      renderGame();
+      startTimerIfNeeded();
+      scheduleHint();
+    });
   }
 
   function objectiveProgress() {
@@ -1593,6 +1620,7 @@ if (typeof document !== "undefined") {
       requestAnimationFrame(function () { layoutPieces(); });
     });
     bindBoardPointer(frame);
+    startPerfMonitor();
     document.getElementById("newGameBtn").addEventListener("click", function () {
       if (game.busy || game.finished || game.starting) return;
       openNewGameMenu({ mode: game.mode, difficulty: game.difficulty, level: game.level });
@@ -1674,7 +1702,7 @@ if (typeof document !== "undefined") {
       var fill = document.getElementById("objProgressFill");
       if (text) text.textContent = fmt(Math.min(p.current, p.target)) + " / " + fmt(p.target) +
         (p.current >= p.target ? " ✅" : "");
-      if (fill) fill.style.width = Math.min(100, (p.current / p.target) * 100) + "%";
+      if (fill) fill.style.transform = "scaleX(" + Math.min(1, p.current / p.target) + ")";
     }
   }
   function showCombo(combo) {
@@ -1693,12 +1721,34 @@ if (typeof document !== "undefined") {
     el.style.left = ((c + 0.5) / 8 * 100) + "%";
     el.style.top = ((r + 0.5) / 8 * 100) + "%";
     fx.appendChild(el);
-    setTimeout(function () { el.remove(); }, 900);
+    setTimeout(function () { el.remove(); }, 650);
+  }
+  // Partículas adaptativas: mede o ritmo de quadros e reduz a quantidade
+  // se o aparelho estiver pesado, para manter a fluidez da jogada.
+  var frameEmaMs = 16, lastFrameAt = 0, perfLoopOn = false;
+  function startPerfMonitor() {
+    if (perfLoopOn) return;
+    perfLoopOn = true;
+    requestAnimationFrame(function tick(now) {
+      if (lastFrameAt) {
+        var delta = Math.min(100, now - lastFrameAt);
+        frameEmaMs = frameEmaMs * 0.9 + delta * 0.1;
+      }
+      lastFrameAt = now;
+      if (game.active) requestAnimationFrame(tick);
+      else { perfLoopOn = false; lastFrameAt = 0; }
+    });
+  }
+  function particleCount() {
+    if (frameEmaMs > 26) return 2;
+    if (frameEmaMs > 19) return 4;
+    return 6;
   }
   function spawnParticles(r, c, color) {
     var fx = document.getElementById("fxLayer");
-    if (!fx) return;
-    for (var i = 0; i < 6; i++) {
+    if (!fx || fx.childElementCount > 90) return;
+    var count = particleCount();
+    for (var i = 0; i < count; i++) {
       var dot = document.createElement("div");
       dot.className = "particle";
       dot.style.background = color;
@@ -1711,7 +1761,7 @@ if (typeof document !== "undefined") {
         { transform: "translate(-50%,-50%) scale(1)", opacity: 1 },
         { transform: "translate(calc(-50% + " + Math.cos(angle) * dist + "px), calc(-50% + " +
             Math.sin(angle) * dist + "px)) scale(.2)", opacity: 0 }
-      ], { duration: 420 + Math.random() * 200, easing: "cubic-bezier(.17,.67,.35,1)" })
+      ], { duration: 294 + Math.random() * 140, easing: "cubic-bezier(.17,.67,.35,1)" })
         .onfinish = (function (d) { return function () { d.remove(); }; })(dot);
     }
   }
@@ -1741,7 +1791,7 @@ if (typeof document !== "undefined") {
   function bindBoardPointer(frame) {
     var drag = null;
     frame.addEventListener("pointerdown", function (ev) {
-      if (game.busy || game.finished) return;
+      if (game.finished || !game.active) return;
       var cell = cellFromEvent(frame, ev);
       if (!cell) return;
       ev.preventDefault();
@@ -1754,13 +1804,14 @@ if (typeof document !== "undefined") {
       clearHint();
     });
     frame.addEventListener("pointermove", function (ev) {
-      if (!drag || drag.swapped || game.busy || game.finished) return;
+      if (!drag || drag.swapped || game.finished) return;
       var dx = ev.clientX - drag.startX;
       var dy = ev.clientY - drag.startY;
       var piece = game.board[drag.startCell[0]][drag.startCell[1]];
       var el = piece && game.pieceEls[piece.id];
-      // A peça acompanha o dedo/mouse (limitada à vizinhança)
-      if (el) {
+      // A peça acompanha o dedo/mouse (limitada à vizinhança); durante a
+      // cascata o gesto só é registrado para a fila, sem mover a peça.
+      if (el && !game.busy) {
         var limit = drag.cellSize * 0.85;
         var ox = Math.max(-limit, Math.min(limit, dx));
         var oy = Math.max(-limit, Math.min(limit, dy));
@@ -1791,8 +1842,9 @@ if (typeof document !== "undefined") {
       var wasSwap = drag.swapped;
       var startCell = drag.startCell;
       drag = null;
-      if (wasSwap || game.busy || game.finished) { layoutPieces(); return; }
-      layoutPieces();
+      if (wasSwap) { if (!game.busy) layoutPieces(); return; }
+      if (game.finished) return;
+      if (!game.busy) layoutPieces();
       // Toque: seleciona ou troca com a vizinha selecionada
       var cell = cellFromEvent(frame, ev) || startCell;
       if (game.selected) {
@@ -1841,8 +1893,41 @@ if (typeof document !== "undefined") {
   }
 
   /* ---------- Troca e resolução (cascatas) ---------- */
+  // Fila de jogada: gesto feito durante explosão/queda/cascata fica
+  // guardado (só o mais recente) e executa assim que o tabuleiro libera.
+  // A fila carrega a sequência da partida: nunca executa em tabuleiro trocado.
+  function queueSwap(a, b) {
+    if (!game.active || game.finished) return;
+    if (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) !== 1) return;
+    if (b[0] < 0 || b[0] > 7 || b[1] < 0 || b[1] > 7) return;
+    game.queuedSwap = { a: a.slice(), b: b.slice(), seq: game.matchSeq };
+    markQueuedCells();
+    SFX.select();
+  }
+  function markQueuedCells() {
+    Array.prototype.forEach.call(document.querySelectorAll(".board-cell.queued"), function (el) {
+      el.classList.remove("queued");
+    });
+    if (!game.queuedSwap) return;
+    [game.queuedSwap.a, game.queuedSwap.b].forEach(function (cell) {
+      var el = document.querySelector('[data-cell="' + cell[0] + "-" + cell[1] + '"]');
+      if (el) el.classList.add("queued");
+    });
+  }
+  function drainQueuedSwap() {
+    var queued = game.queuedSwap;
+    game.queuedSwap = null;
+    markQueuedCells();
+    if (!queued || queued.seq !== game.matchSeq) return false;
+    if (!game.active || game.finished || game.busy) return false;
+    if (game.mode !== "clock" && game.movesLeft <= 0) return false;
+    if (game.mode === "clock" && game.timeLeft <= 0) return false;
+    attemptSwap(queued.a, queued.b);
+    return true;
+  }
   function attemptSwap(a, b) {
-    if (game.busy || game.finished || !game.active) return;
+    if (game.finished || !game.active) return;
+    if (game.busy) { queueSwap(a, b); return; }
     if (game.mode !== "clock" && game.movesLeft <= 0) return;
     if (game.mode === "clock" && game.timeLeft <= 0) return;
     clearHint();
@@ -1858,7 +1943,7 @@ if (typeof document !== "undefined") {
 
     var bothSpecial = pa.special && pb.special;
     var goldenSwap = !bothSpecial && (pa.special === "golden" || pb.special === "golden");
-    wait(150).then(function () {
+    wait(TIMING.swap).then(function () {
       if (swapSeq !== game.matchSeq || !game.active) { game.busy = false; return; }
       if (bothSpecial) {
         consumeMove();
@@ -1882,9 +1967,9 @@ if (typeof document !== "undefined") {
       Engine.swapCells(game.board, a, b);
       layoutPieces();
       SFX.invalid(); vibrate(25);
-      return wait(160).then(function () {
+      return wait(TIMING.invalid).then(function () {
         game.busy = false;
-        scheduleHint();
+        if (!drainQueuedSwap()) scheduleHint();
       });
     }).catch(function () {
       game.busy = false;
@@ -1906,10 +1991,12 @@ if (typeof document !== "undefined") {
     }
     updateHud();
     if (game.mode === "clock") {
-      if (game.timeLeft <= 0) finishMatch();
+      if (game.timeLeft <= 0) { game.queuedSwap = null; finishMatch(); }
+      else if (!drainQueuedSwap()) scheduleHint();
     } else if (game.movesLeft <= 0) {
+      game.queuedSwap = null;
       finishMatch();
-    } else {
+    } else if (!drainQueuedSwap()) {
       scheduleHint();
     }
   }
@@ -1979,7 +2066,7 @@ if (typeof document !== "undefined") {
       var el = piece && game.pieceEls[piece.id];
       if (el) el.classList.add("clearing");
     });
-    return wait(190).then(function () {
+    return wait(TIMING.clear).then(function () {
       toClear.forEach(function (cell) {
         var piece = game.board[cell[0]][cell[1]];
         if (piece) {
@@ -2008,10 +2095,10 @@ if (typeof document !== "undefined") {
       var frame = document.getElementById("boardFrame");
       if (frame) void frame.offsetHeight; // força reflow p/ animar a queda
       Array.prototype.forEach.call(document.querySelectorAll(".piece"), function (el) {
-        el.style.transition = "transform .3s cubic-bezier(.34,1.45,.64,1)";
+        el.style.transition = "transform " + (TIMING.fall / 1000) + "s cubic-bezier(.34,1.45,.64,1)";
       });
       layoutPieces();
-      return wait(300).then(function () {
+      return wait(TIMING.fall).then(function () {
         Array.prototype.forEach.call(document.querySelectorAll(".piece"), function (el) {
           el.style.transition = "";
         });
@@ -2053,6 +2140,7 @@ if (typeof document !== "undefined") {
   function finishMatch() {
     if (game.finished || !game.active) return;
     game.finished = true;
+    game.queuedSwap = null;
     clearInterval(game.timerId);
     clearTimeout(game.hintTimer);
     var met = objectiveMet();

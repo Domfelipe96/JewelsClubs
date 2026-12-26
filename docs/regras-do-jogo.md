@@ -119,3 +119,22 @@ dia, fases, primeiro amigo).
 de fases, sempre sanitizado (whitelists e tetos) e mesclado de forma
 **monotônica**: coleção/conquistas são união, estatísticas ficam com o
 máximo razoável e estrelas por fase nunca diminuem.
+
+## Velocidade e transição das jogadas
+
+Pacote aprovado por Felipe em 26/12/2026:
+
+- **Fila de jogada:** arrastar/tocar a próxima peça durante explosão, queda
+  e cascata guarda o gesto (só o mais recente, com destaque nas casas) e
+  executa assim que o tabuleiro libera, sem toque perdido. A fila carrega a
+  sequência da partida e nunca executa em tabuleiro trocado; é descartada
+  ao encerrar a rodada ou sem movimentos/tempo.
+- **Tempos ~30% mais curtos:** troca 150→105ms, volta da inválida
+  160→112ms, explosão 190→133ms e queda 300→210ms, mantendo quique,
+  partículas e o visual dinâmico.
+- **GPU:** animações da partida só com `transform`/`opacity`, sem sombras
+  externas nem filtros nos escudos das peças durante a jogada.
+- **Escudos pré-carregados:** os clubes da rodada são carregados e
+  decodificados antes de as peças entrarem.
+- **Partículas adaptativas:** a quantidade por explosão (6/4/2) segue o
+  ritmo de quadros medido, reduzindo se o aparelho estiver pesado.
