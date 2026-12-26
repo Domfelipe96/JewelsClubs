@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verificacoes:
+    name: Verificações e segurança
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Conferir arquivos obrigatórios
+        run: |
+          for arquivo in README.md SECURITY.md CONTRIBUTING.md .env.example \
+            .github/CODEOWNERS .github/dependabot.yml .github/pull_request_template.md \
+            docs/regras-do-jogo.md docs/arquitetura-e-seguranca.md \
+            index.html styles.css app.js config.js favicon.svg 404.html \
+            robots.txt sitemap.xml render.yaml assets/CREDITOS.md \
+            backend/package.json backend/package-lock.json \
+            backend/src/server.js backend/src/app.js backend/src/store.js \
+            backend/src/security.js backend/src/game.js backend/test/app.test.js; do
+            test -f "$arquivo" || { echo "Falta $arquivo"; exit 1; }
+          done
+
+      - name: Bloquear segredos versionados por engano
+        run: |
+          if git ls-files | grep -E '(^|/)\.env($|\.)' | grep -v '^\.env\.example$'; then
+            echo "Arquivo de ambiente versionado. Remova e rotacione o segredo."
+            exit 1
+          fi
+          if grep -RInE '(api[_-]?key|secret|password|token)[[:space:]]*[:=][[:space:]]*["'"'"'][A-Za-z0-9_./+=-]{16,}' \
+              --exclude-dir=.git --exclude-dir=node_modules --exclude=ci.yml --exclude=package-lock.json --exclude-dir=test .; then
+            echo "Possível segredo no código. Remova e rotacione a credencial."
+            exit 1
+          fi
+          echo "Nenhum segredo evidente encontrado."
+
+      - name: Conferir frontend, escudos e layout do tabuleiro
+        run: |
+          node --check app.js
+          node --check config.js
+          test "$(find assets -maxdepth 1 -name '*.png' | wc -l)" -eq 24
+          for clube in flamengo corinthians sao-paulo santos gremio cruzeiro atletico-mg \
+            fluminense botafogo vasco bayern-de-munique liverpool arsenal chelsea psg \
+            inter-de-milao manchester-city barcelona real-madrid tottenham juventus \
+            milan borussia-dortmund celtic; do
+            test -s "assets/$clube.png" || { echo "Falta escudo $clube"; exit 1; }
+          done
+          if grep -Eiq 'palmeiras|internacional' app.js backend/src/game.js; then
+            echo "Clube removido por Felipe reapareceu."
+            exit 1
+          fi
+          # Sem nomes/lista de clubes abaixo do tabuleiro; escudos com área segura.
+          if sed -n '/function renderGame/,/function pieceInnerHtml/p' app.js | grep -q 'match-clubs'; then
+            echo "Lista de clubes abaixo do tabuleiro não deve voltar."
+            exit 1
+          fi
+          grep -q 'object-fit:contain' styles.css
+          grep -q 'padding:8%' styles.css
+
+      - name: Conferir a sintaxe do backend
+        run: |
+          node --check backend/src/app.js
+          node --check backend/src/store.js
+          node --check backend/src/security.js
+          node --check backend/src/game.js
+          node --check backend/src/server.js
+          node --check backend/test/app.test.js
+
+      - name: Testes e auditoria do backend
+        working-directory: backend
+        run: |
+          npm ci --ignore-scripts
+          npm test
+          npm audit --audit-level=high

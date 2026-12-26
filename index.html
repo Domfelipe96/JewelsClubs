@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Jewels Clubs — match-3 com escudos de clubes</title>
+<meta name="description" content="Jewels Clubs: jogo match-3 gratuito com escudos de clubes brasileiros e da elite da Europa. Combine escudos, crie peças especiais, complete fases e dispute o ranking. Sem dinheiro e sem prêmios.">
+<meta name="theme-color" content="#0e1120">
+<meta property="og:title" content="Jewels Clubs">
+<meta property="og:description" content="Match-3 gratuito com escudos de clubes do Brasil e da Europa. Combine, crie especiais e suba no ranking.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://domfelipe96.github.io/JewelsClubs/">
+<link rel="canonical" href="https://domfelipe96.github.io/JewelsClubs/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="./" aria-label="Jewels Clubs — início">
+    <img src="favicon.svg" alt="" width="34" height="34">
+    <span>Jewels <strong>Clubs</strong></span>
+  </a>
+  <div class="topbar-user" id="topbarUser" hidden>
+    <span class="topbar-nick" id="topbarNick"></span>
+    <button type="button" class="btn btn-ghost btn-small" id="logoutBtn">Sair</button>
+  </div>
+</header>
+
+<main id="app" class="app" aria-live="polite">
+  <div class="loading-card">
+    <div class="spinner" aria-hidden="true"></div>
+    <p>Carregando o Jewels Clubs…</p>
+  </div>
+</main>
+
+<nav class="tabbar" id="tabbar" hidden aria-label="Navegação principal">
+  <button type="button" data-tab="play" class="tab-btn"><span class="tab-icon" aria-hidden="true">▶</span>Jogar</button>
+  <button type="button" data-tab="ranking" class="tab-btn"><span class="tab-icon" aria-hidden="true">🏆</span>Ranking</button>
+  <button type="button" data-tab="collection" class="tab-btn"><span class="tab-icon" aria-hidden="true">🛡️</span>Coleção</button>
+  <button type="button" data-tab="achievements" class="tab-btn"><span class="tab-icon" aria-hidden="true">⭐</span>Conquistas</button>
+  <button type="button" data-tab="profile" class="tab-btn"><span class="tab-icon" aria-hidden="true">👤</span>Perfil</button>
+</nav>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<div id="modalRoot"></div>
+
+<noscript>
+  <div style="max-width:560px;margin:24px auto;padding:16px;font-family:system-ui,sans-serif">
+    <h1>Jewels Clubs</h1>
+    <p>O Jewels Clubs é um jogo match-3 gratuito com escudos de clubes brasileiros e europeus.
+    Para jogar, ative o JavaScript no seu navegador.</p>
+  </div>
+</noscript>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
