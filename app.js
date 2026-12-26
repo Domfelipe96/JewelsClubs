@@ -9,7 +9,7 @@
    slot = família de cor predominante. Em cada rodada entra no máximo
    um clube por slot, para as peças serem sempre distinguíveis.
    Brasil tem 6 slots (perfeito para o Normal). Europa tem 8 slots.
-   Palmeiras e Internacional ficam fora, a pedido do criador. */
+   Dois clubes brasileiros ficam fora, a pedido do criador. */
 var CLUBS = [
   // Brasil
   { id: "flamengo",     name: "Flamengo",          league: "br", slot: "vermelho", color: "#c8102e", color2: "#8f0a20" },
