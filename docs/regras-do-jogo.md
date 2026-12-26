@@ -138,3 +138,11 @@ Pacote aprovado por Felipe em 26/12/2026:
   decodificados antes de as peças entrarem.
 - **Partículas adaptativas:** a quantidade por explosão (6/4/2) segue o
   ritmo de quadros medido, reduzindo se o aparelho estiver pesado.
+
+## Tela inicial
+
+As peças da tela inicial (login/cadastro) são iguais às da rodada:
+escudo real do clube dentro da peça colorida pela cor predominante,
+ocupando cerca de 78% da peça com respiro proporcional à própria peça
+e sem corte. Nada de pedras/gemas genéricas; só clubes atuais do jogo
+(com Criciúma e Roma, sem clubes removidos) e nenhuma peça verde.

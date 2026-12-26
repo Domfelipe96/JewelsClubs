@@ -700,7 +700,9 @@ if (typeof document !== "undefined") {
   }
 
   /* ---------- Telas de acesso (login obrigatório) ---------- */
-  var HERO_CLUBS = ["flamengo", "corinthians", "barcelona", "real-madrid", "gremio", "roma", "borussia-dortmund", "santos"];
+  // Tela inicial com peças iguais às da rodada: escudo real do clube
+  // dentro da peça colorida, só clubes atuais e sem peça verde.
+  var HERO_CLUBS = ["flamengo", "criciuma", "corinthians", "gremio", "barcelona", "roma", "real-madrid", "borussia-dortmund"];
   function heroHtml() {
     return '<section class="hero">' +
       "<h1>Jewels <span class=\"gold\">Clubs</span></h1>" +

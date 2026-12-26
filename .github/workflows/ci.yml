@@ -101,6 +101,16 @@ jobs:
           fi
           grep -q 'Sem jogadas possíveis: embaralhando' app.js
           grep -q 'object-fit:contain' styles.css
+          # Tela inicial igual à rodada: escudos reais nas peças coloridas,
+          # sem pedras genéricas. O respiro é proporcional à própria peça;
+          # padding percentual na mini-peça espreme o escudo até sumir.
+          grep -q 'HERO_CLUBS = \["flamengo", "criciuma", "corinthians", "gremio", "barcelona", "roma", "real-madrid", "borussia-dortmund"\]' app.js
+          grep -q 'hero-crests.*HERO_CLUBS.map.*miniPiece' app.js
+          grep -q '.mini-piece img{display:block;width:78%;height:78%' styles.css
+          if grep -Eq '\.mini-piece\{padding:[1-9][0-9]*%\}|hero-gem|gem-piece|stone-piece|💎' app.js styles.css index.html; then
+            echo "Pedra genérica ou respiro que esconde o escudo na tela inicial."
+            exit 1
+          fi
           # Pacote de velocidade: fila de jogada, tempos curtos,
           # pré-carga de escudos e partículas adaptativas.
           grep -q 'function queueSwap' app.js
