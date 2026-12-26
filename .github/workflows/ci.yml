@@ -62,9 +62,10 @@ jobs:
             echo "Clube removido por Felipe reapareceu."
             exit 1
           fi
-          # Sem nomes/lista de clubes abaixo do tabuleiro; escudos com área segura.
-          if sed -n '/function renderGame/,/function pieceInnerHtml/p' app.js | grep -q 'match-clubs'; then
-            echo "Lista de clubes abaixo do tabuleiro não deve voltar."
+          # Sem nomes nem fileira de escudos dos clubes abaixo do tabuleiro
+          # na partida em andamento, em nenhum modo ou dificuldade.
+          if sed -n '/function renderGame/,/function pieceInnerHtml/p' app.js | grep -Eq 'match-clubs|miniPiece|crestImg|hero-crests|club-strip|club-row|clubs-row|crest-row|game\.clubs\.map'; then
+            echo "Fileira de escudos/nomes de clubes abaixo do tabuleiro não deve voltar."
             exit 1
           fi
           if sed -n '/function showResultModal/,/function loadImage/p' app.js | grep -Eq 'match-clubs|<span>Liga</span>|Jogar de novo'; then

@@ -48,6 +48,13 @@ mesmo com 7 clubes. Cada liga tem 8 slots disponíveis.
 O sorteio usa a seed da partida (PRNG determinístico xmur3+mulberry32):
 embaralha os slots da liga e escolhe um clube por slot.
 
+## Tela da partida
+
+Na partida em andamento, **não há fileira de escudos nem nomes dos clubes
+da rodada abaixo do tabuleiro**, em nenhum modo ou dificuldade. Abaixo do
+tabuleiro ficam só as ações do jogo (dica, som e vibração). Coleção, clube
+do coração e demais telas seguem exibindo escudos normalmente.
+
 ## Modos
 
 Na interface, modo e dificuldade só aparecem no **menu separado de Nova
