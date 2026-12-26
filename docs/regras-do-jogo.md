@@ -50,6 +50,13 @@ embaralha os slots da liga e escolhe um clube por slot.
 
 ## Modos
 
+Na interface, modo e dificuldade só aparecem no **menu separado de Nova
+partida** (botão Nova partida na tela inicial, na rodada e no resultado).
+Nenhum seletor fica visível na tela da rodada em andamento; cancelar o menu
+preserva tabuleiro, clubes, placar e movimentos, e confirmar inicia a nova
+partida com clubes sorteados somente brasileiros ou somente europeus
+(o Desafio do Dia mantém a rodada do dia).
+
 - **classico** — 30 movimentos, sem limite de tempo.
 - **relogio** — 60 segundos, sem limite de movimentos (teto antiabuso de
   120 movimentos no finish). `moveLimit: null`, `timeLimitSec: 60`.

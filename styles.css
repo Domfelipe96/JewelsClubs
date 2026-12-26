@@ -295,3 +295,16 @@ a{color:var(--accent)}
   .piece{transition:none}
   .spinner{animation-duration:2s}
 }
+
+/* Menu separado de nova partida */
+.new-game-cta{background:linear-gradient(160deg,var(--card2),var(--card));border:1px solid var(--border);border-radius:var(--radius);padding:22px 18px;text-align:center;box-shadow:var(--shadow);margin-bottom:18px}
+.new-game-cta p{color:var(--muted);margin:12px auto 0;max-width:440px;font-size:.93rem;line-height:1.45}
+.btn-big{font-size:1.12rem;padding:14px 34px;border-radius:14px}
+.menu-modal{text-align:left;max-width:640px}
+.menu-modal h2{text-align:center}
+.menu-note{color:var(--muted);font-size:.93rem;line-height:1.45;margin:0 0 14px}
+.menu-modal .mode-grid{margin-bottom:14px}
+.menu-modal .difficulty-row{margin-bottom:0}
+.mode-card.selected{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.level-btn.selected{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.game-head-btns{display:flex;gap:8px;flex-wrap:wrap}

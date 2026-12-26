@@ -71,8 +71,23 @@ jobs:
             echo "Resultado final não deve mostrar clubes/liga nem repetir os mesmos clubes."
             exit 1
           fi
-          grep -q 'Nova rodada aleatória' app.js
+          grep -q 'Nova partida' app.js
           grep -q 'game.active || game.starting' app.js
+          # Modo e dificuldade só no menu separado de Nova partida:
+          # nada de seletor na tela inicial nem na rodada em andamento.
+          grep -q 'function openNewGameMenu' app.js
+          grep -q 'data-menu-mode' app.js
+          grep -q 'data-menu-difficulty' app.js
+          grep -q 'cancelNewGame' app.js
+          grep -q 'replaceActive' app.js
+          if sed -n '/function renderPlay/,/function openNewGameMenu/p' app.js | grep -Eq 'data-mode="|data-difficulty="|data-level="|difficulty-row|mode-grid'; then
+            echo "Seletor de modo/dificuldade fora do menu de Nova partida (tela inicial)."
+            exit 1
+          fi
+          if sed -n '/function renderGame/,/function pieceInnerHtml/p' app.js | grep -Eq 'data-menu-|difficulty-row|mode-grid'; then
+            echo "Seletor de modo/dificuldade na tela da rodada em andamento."
+            exit 1
+          fi
           grep -q 'Sem jogadas possíveis: embaralhando' app.js
           grep -q 'object-fit:contain' styles.css
           grep -q 'padding:8%' styles.css

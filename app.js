@@ -1005,18 +1005,6 @@ if (typeof document !== "undefined") {
     var starsTotal = Object.keys(profile.levelProgress.stars).reduce(function (sum, k) {
       return sum + (profile.levelProgress.stars[k] || 0);
     }, 0);
-    var dailyLabel = state.dailyDate ? "Desafio de " + formatDailyDate(state.dailyDate) : "A mesma rodada para todo mundo, hoje";
-    var levelButtons = LEVELS.map(function (lv) {
-      var unlocked = lv.level <= profile.levelProgress.unlocked;
-      var stars = profile.levelProgress.stars[lv.level] || 0;
-      var starText = unlocked
-        ? '<span class="stars">' + "★".repeat(stars) + "☆".repeat(3 - stars) + "</span>"
-        : '<span class="stars">🔒</span>';
-      return '<button type="button" class="level-btn" data-level="' + lv.level + '"' + (unlocked ? "" : " disabled") + ">" +
-        '<span class="num">' + lv.level + "</span>" + starText +
-        '<span class="obj">' + esc(objectiveText(lv.objective, null)) + "<br>" +
-        LEAGUE_NAMES[lv.league] + " · " + DIFFICULTIES[lv.difficulty].label + " · " + lv.moves + " mov.</span></button>";
-    }).join("");
     appEl.innerHTML =
       '<div class="welcome">' + (fav ? miniPiece(fav) : miniPiece("flamengo")) +
       '<div class="welcome-info"><h2>Olá, ' + esc(me.nickname) + "! 👋</h2>" +
@@ -1026,59 +1014,123 @@ if (typeof document !== "undefined") {
       '<span class="chip">⭐ Fases <strong>' + starsTotal + "/36</strong></span>" +
       '<span class="chip">🛡️ Coleção <strong>' + profile.collection.length + "/24</strong></span></div></div>" +
 
-      '<div class="difficulty-row"><span class="label">Dificuldade</span>' +
-      '<div class="seg" role="group" aria-label="Dificuldade">' +
-      Object.keys(DIFFICULTIES).map(function (key) {
-        return '<button type="button" data-difficulty="' + key + '" class="' +
-          (state.difficulty === key ? "active" : "") + '">' + DIFFICULTIES[key].label +
-          " (" + DIFFICULTIES[key].clubs + " clubes)</button>";
-      }).join("") + "</div>" +
-      '<span style="color:var(--muted);font-size:.86rem">Vale para Clássico e Contra o Relógio. O Desafio do Dia é sempre Normal.</span></div>' +
-
-      '<div class="mode-grid">' +
-      '<button type="button" class="mode-card" data-mode="classic"><h3>🎯 Clássico</h3>' +
-      "<p>30 movimentos para fazer o máximo de pontos. A liga (Brasil ou Europa) é sorteada a cada partida.</p>" +
-      '<div class="mode-meta"><span class="chip">30 movimentos</span><span class="chip">' +
-      DIFFICULTIES[state.difficulty].label + "</span></div></button>" +
-
-      '<button type="button" class="mode-card" data-mode="clock"><h3>⏱️ Contra o Relógio</h3>' +
-      "<p>60 segundos, movimentos ilimitados. Combine rápido e aproveite as cascatas!</p>" +
-      '<div class="mode-meta"><span class="chip">60 segundos</span><span class="chip">' +
-      DIFFICULTIES[state.difficulty].label + "</span></div></button>" +
-
-      '<button type="button" class="mode-card" data-mode="daily"><h3>📅 Desafio do Dia</h3>' +
-      "<p>" + esc(dailyLabel) + ": mesma liga, mesmos clubes e mesmo tabuleiro para todos os jogadores. 30 movimentos.</p>" +
-      '<div class="mode-meta"><span class="chip">30 movimentos</span><span class="chip">Normal (6 clubes)</span>' +
-      '<span class="chip">Ranking do dia</span></div></button>' +
-
-      '<div class="mode-card" style="cursor:default"><h3>🗺️ Fases</h3>' +
-      "<p>12 fases com objetivos: atingir pontos, coletar escudos do clube em destaque ou limpar as casas marcadas ❄. " +
-      "Ganhe até 3 estrelas por fase.</p></div>" +
-      "</div>" +
-
-      '<h3 class="section-title">🗺️ Mapa de fases</h3>' +
-      '<div class="level-grid">' + levelButtons + "</div>" +
-      '<div style="height:18px"></div>' + howToHtml() +
+      '<div class="new-game-cta"><button type="button" class="btn btn-primary btn-big" id="newGameBtn">▶ Nova partida</button>' +
+      '<p>Modo de jogo e dificuldade ficam no menu de nova partida. ' +
+      "Os clubes são sempre sorteados: só brasileiros ou só europeus, nunca misturados.</p></div>" +
+      howToHtml() +
       '<p class="footer-note">Jewels Clubs é gratuito e feito para se divertir: pontos e ranking, sem dinheiro e sem prêmios.<br>' +
       "Escudos dos clubes obtidos via Wikipédia/Wikimedia (créditos em assets/CREDITOS.md). Sem afiliação com os clubes.</p>";
 
-    Array.prototype.forEach.call(appEl.querySelectorAll("[data-difficulty]"), function (btn) {
-      btn.addEventListener("click", function () {
-        state.difficulty = btn.getAttribute("data-difficulty");
-        renderPlay();
-      });
-    });
-    Array.prototype.forEach.call(appEl.querySelectorAll("[data-mode]"), function (btn) {
-      btn.addEventListener("click", function () {
-        startMatch(btn.getAttribute("data-mode"), null);
-      });
-    });
-    Array.prototype.forEach.call(appEl.querySelectorAll("[data-level]"), function (btn) {
-      btn.addEventListener("click", function () {
-        startMatch("levels", Number(btn.getAttribute("data-level")));
-      });
+    document.getElementById("newGameBtn").addEventListener("click", function () {
+      openNewGameMenu();
     });
   }
+
+  /* Menu separado de nova partida: modo e dificuldade só existem aqui,
+     aberto pelo botão Nova partida. Cancelar preserva a rodada atual. */
+  function openNewGameMenu(preset, onCancel) {
+    preset = preset || {};
+    var profile = state.profile || normalizeProfile(null);
+    var sel = {
+      mode: preset.mode || "classic",
+      difficulty: preset.difficulty || state.difficulty || "normal",
+      level: preset.level || Math.min(profile.levelProgress.unlocked, LEVELS.length)
+    };
+    var wasActive = game.active && !game.finished;
+    if (wasActive) clearInterval(game.timerId); // relógio pausa com o menu aberto
+
+    function modeCard(mode, title, desc, chips) {
+      return '<button type="button" class="mode-card' + (sel.mode === mode ? " selected" : "") +
+        '" data-menu-mode="' + mode + '" aria-pressed="' + (sel.mode === mode) + '"><h3>' + title + "</h3><p>" + desc +
+        '</p><div class="mode-meta">' + chips + "</div></button>";
+    }
+    function renderMenu() {
+      var dailyLabel = state.dailyDate
+        ? "Desafio de " + formatDailyDate(state.dailyDate)
+        : "A mesma rodada para todo mundo, hoje";
+      var difficultyHtml;
+      if (sel.mode === "daily") {
+        difficultyHtml = '<p class="menu-note">📅 O Desafio do Dia é sempre Normal (6 clubes), ' +
+          "com a mesma liga, clubes e tabuleiro para todos hoje.</p>";
+      } else if (sel.mode === "levels") {
+        difficultyHtml = '<p class="menu-note">🗺️ Nas Fases, a dificuldade e a liga fazem parte de cada fase.</p>' +
+          '<div class="level-grid">' + LEVELS.map(function (lv) {
+            var unlocked = lv.level <= profile.levelProgress.unlocked;
+            var stars = profile.levelProgress.stars[lv.level] || 0;
+            return '<button type="button" class="level-btn' + (sel.level === lv.level ? " selected" : "") +
+              '" data-menu-level="' + lv.level + '"' + (unlocked ? "" : " disabled") + ">" +
+              '<span class="num">' + lv.level + "</span>" +
+              (unlocked
+                ? '<span class="stars">' + "★".repeat(stars) + "☆".repeat(3 - stars) + "</span>"
+                : '<span class="stars">🔒</span>') +
+              '<span class="obj">' + esc(objectiveText(lv.objective, null)) + "<br>" +
+              LEAGUE_NAMES[lv.league] + " · " + DIFFICULTIES[lv.difficulty].label + " · " + lv.moves + " mov.</span></button>";
+          }).join("") + "</div>";
+      } else {
+        difficultyHtml = '<div class="difficulty-row"><span class="label">Dificuldade</span>' +
+          '<div class="seg" role="group" aria-label="Dificuldade">' +
+          Object.keys(DIFFICULTIES).map(function (key) {
+            return '<button type="button" data-menu-difficulty="' + key + '" class="' +
+              (sel.difficulty === key ? "active" : "") + '">' + DIFFICULTIES[key].label +
+              " (" + DIFFICULTIES[key].clubs + " clubes)</button>";
+          }).join("") + "</div></div>";
+      }
+      modalRoot.innerHTML =
+        '<div class="modal-backdrop" id="newGameBackdrop"><div class="modal menu-modal" role="dialog" aria-modal="true" aria-label="Nova partida">' +
+        "<h2>▶ Nova partida</h2>" +
+        '<p class="menu-note">Escolha o modo e a dificuldade. Os clubes são sorteados a cada partida: ' +
+        "somente brasileiros ou somente europeus, nunca misturados.</p>" +
+        (wasActive
+          ? '<div class="notice">⚠️ Confirmar encerra a rodada atual sem salvar a pontuação. ' +
+            "Cancelar mantém tabuleiro, clubes, placar e movimentos como estão.</div>"
+          : "") +
+        '<div class="mode-grid">' +
+        modeCard("classic", "🎯 Clássico",
+          "30 movimentos para fazer o máximo de pontos. A liga (Brasil ou Europa) é sorteada a cada partida.",
+          '<span class="chip">30 movimentos</span>') +
+        modeCard("clock", "⏱️ Contra o Relógio",
+          "60 segundos, movimentos ilimitados. Combine rápido e aproveite as cascatas!",
+          '<span class="chip">60 segundos</span>') +
+        modeCard("daily", "📅 Desafio do Dia",
+          esc(dailyLabel) + ": mesma liga, mesmos clubes e mesmo tabuleiro para todos os jogadores. 30 movimentos.",
+          '<span class="chip">30 movimentos</span><span class="chip">Ranking do dia</span>') +
+        modeCard("levels", "🗺️ Fases",
+          "12 fases com objetivos: atingir pontos, coletar escudos do clube em destaque ou limpar as casas marcadas ❄. Ganhe até 3 estrelas por fase.",
+          '<span class="chip">12 fases</span>') +
+        "</div>" + difficultyHtml +
+        '<div class="modal-actions">' +
+        '<button type="button" class="btn btn-ghost" id="newGameCancel">Cancelar</button>' +
+        '<button type="button" class="btn btn-primary" id="newGameConfirm">Começar partida</button>' +
+        "</div></div></div>";
+
+      Array.prototype.forEach.call(modalRoot.querySelectorAll("[data-menu-mode]"), function (btn) {
+        btn.addEventListener("click", function () { sel.mode = btn.getAttribute("data-menu-mode"); renderMenu(); });
+      });
+      Array.prototype.forEach.call(modalRoot.querySelectorAll("[data-menu-difficulty]"), function (btn) {
+        btn.addEventListener("click", function () { sel.difficulty = btn.getAttribute("data-menu-difficulty"); renderMenu(); });
+      });
+      Array.prototype.forEach.call(modalRoot.querySelectorAll("[data-menu-level]"), function (btn) {
+        btn.addEventListener("click", function () { sel.level = Number(btn.getAttribute("data-menu-level")); renderMenu(); });
+      });
+      document.getElementById("newGameCancel").addEventListener("click", cancelNewGame);
+      document.getElementById("newGameConfirm").addEventListener("click", function () {
+        closeModal();
+        state.difficulty = sel.difficulty;
+        startMatch(sel.mode, sel.mode === "levels" ? sel.level : null,
+          { difficulty: sel.difficulty, replaceActive: wasActive });
+      });
+      document.getElementById("newGameBackdrop").addEventListener("click", function (ev) {
+        if (ev.target === ev.currentTarget) cancelNewGame();
+      });
+    }
+    function cancelNewGame() {
+      closeModal();
+      if (wasActive && game.active && !game.finished) startTimerIfNeeded(); // retoma o relógio
+      if (onCancel) onCancel();
+    }
+    renderMenu();
+  }
+
   function formatDailyDate(iso) {
     var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ""));
     if (!m) return String(iso || "");
@@ -1368,21 +1420,26 @@ if (typeof document !== "undefined") {
   }
   function wait(ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); }
 
-  function startMatch(mode, level) {
+  function startMatch(mode, level, options) {
+    options = options || {};
     // Uma rodada por vez: cliques repetidos/respostas atrasadas nunca
-    // substituem o tabuleiro de uma partida já em andamento.
-    if (game.active || game.starting) return;
+    // substituem o tabuleiro de uma partida já em andamento. A única troca
+    // permitida é a confirmada no menu de Nova partida (replaceActive).
+    if (game.starting) return;
+    if (game.active && !game.finished && !options.replaceActive) return;
+    var replacing = !!(game.active && options.replaceActive && !game.finished);
+    if (replacing) { clearInterval(game.timerId); clearTimeout(game.hintTimer); }
     game.starting = true;
     var startSeq = ++game.matchSeq;
     var difficulty = mode === "daily" ? "normal"
       : mode === "levels" ? LEVELS[level - 1].difficulty
-      : state.difficulty;
+      : (options.difficulty || state.difficulty);
     appEl.innerHTML = '<div class="loading-card"><div class="spinner"></div><p>Preparando a partida…</p></div>';
     api("/api/matches/start", {
       method: "POST",
       body: { mode: mode, difficulty: difficulty, level: mode === "levels" ? level : null }
     }).then(function (data) {
-      if (startSeq !== game.matchSeq || game.active) return;
+      if (startSeq !== game.matchSeq || (game.active && !game.finished && !replacing)) return;
       game.starting = false;
       setupMatch(mode, level, difficulty, data);
     }).catch(function (err) {
@@ -1390,6 +1447,15 @@ if (typeof document !== "undefined") {
       game.starting = false;
       if (err.status === 401) { renderAuth("login"); return; }
       toast(err.message, 4500);
+      if (replacing && game.board) {
+        // Falhou ao iniciar a nova: a rodada anterior volta como estava.
+        game.active = true;
+        game.finished = false;
+        renderGame();
+        startTimerIfNeeded();
+        scheduleHint();
+        return;
+      }
       state.tab = "play";
       renderTab();
     });
@@ -1495,7 +1561,8 @@ if (typeof document !== "undefined") {
     appEl.innerHTML =
       '<div class="game-wrap">' +
       '<div class="game-head"><div><h2>' + title + '</h2><div class="game-league">' + leagueText + "</div></div>" +
-      '<button type="button" class="btn btn-ghost btn-small" id="quitBtn">Encerrar partida</button></div>' +
+      '<div class="game-head-btns"><button type="button" class="btn btn-primary btn-small" id="newGameBtn">▶ Nova partida</button>' +
+      '<button type="button" class="btn btn-ghost btn-small" id="quitBtn">Encerrar partida</button></div></div>' +
       '<div class="hud">' +
       '<div class="hud-box"><div class="hud-label">Pontos</div><div class="hud-value" id="hudScore">0</div></div>' +
       (game.mode === "clock"
@@ -1526,6 +1593,10 @@ if (typeof document !== "undefined") {
       requestAnimationFrame(function () { layoutPieces(); });
     });
     bindBoardPointer(frame);
+    document.getElementById("newGameBtn").addEventListener("click", function () {
+      if (game.busy || game.finished || game.starting) return;
+      openNewGameMenu({ mode: game.mode, difficulty: game.difficulty, level: game.level });
+    });
     document.getElementById("quitBtn").addEventListener("click", function () {
       if (game.busy || game.finished) return;
       if (window.confirm("Encerrar a partida agora e salvar a pontuação atual?")) finishMatch();
@@ -2002,7 +2073,8 @@ if (typeof document !== "undefined") {
       }
     };
     var result = {
-      mode: game.mode, level: game.level, league: game.league, clubs: game.clubs.slice(),
+      mode: game.mode, level: game.level, difficulty: game.difficulty,
+      league: game.league, clubs: game.clubs.slice(),
       score: game.score, stars: stars, objectiveMet: met,
       objective: game.objective, featuredClub: game.featuredClub,
       maxCombo: game.stats.maxCombo, isRecord: false, saved: false,
@@ -2119,9 +2191,7 @@ if (typeof document !== "undefined") {
       "<div><span>Seu recorde</span><strong>" + fmt(state.me ? state.me.bestScore : result.score) + " pts</strong></div>" +
       "</div>" + achHtml + saveNote +
       '<div class="modal-actions">' +
-      '<button type="button" class="btn btn-primary" id="playAgainBtn">' +
-      (result.mode === "daily" ? "Jogar o Desafio do Dia de novo" : "Nova rodada aleatória") +
-      "</button>" + nextLevelBtn +
+      '<button type="button" class="btn btn-primary" id="playAgainBtn">▶ Nova partida</button>' + nextLevelBtn +
       '<button type="button" class="btn btn-ghost" id="shareBtn">📸 Compartilhar resultado</button>' +
       '<button type="button" class="btn btn-ghost" id="backBtn">Voltar ao menu</button>' +
       "</div></div></div>";
@@ -2135,10 +2205,10 @@ if (typeof document !== "undefined") {
     }
     document.getElementById("backBtn").addEventListener("click", function () { leaveTo("play"); });
     document.getElementById("playAgainBtn").addEventListener("click", function () {
-      var mode = result.mode, level = result.level;
-      closeModal();
-      game.active = false; game.finished = false;
-      startMatch(mode, level);
+      openNewGameMenu(
+        { mode: result.mode, difficulty: result.difficulty, level: result.level },
+        function () { showResultModal(result, newAchievements); }
+      );
     });
     var nextBtn = document.getElementById("nextLevelBtn");
     if (nextBtn) nextBtn.addEventListener("click", function () {
