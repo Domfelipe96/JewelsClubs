@@ -2069,10 +2069,7 @@ if (typeof document !== "undefined") {
     var title, subtitle;
     if (result.mode === "levels") {
       title = result.objectiveMet ? "🎉 Fase " + result.level + " completa!" : "😅 Fase " + result.level + " não concluída";
-      subtitle = result.objective
-        ? esc(objectiveText(result.objective, result.featuredClub)) +
-          (result.objectiveMet ? " — objetivo cumprido! ✅" : " — objetivo não cumprido desta vez.")
-        : "";
+      subtitle = result.objectiveMet ? "Objetivo cumprido! ✅" : "Objetivo não cumprido desta vez.";
     } else if (result.mode === "daily") {
       title = "📅 Desafio do Dia concluído!";
       subtitle = "Confira sua posição no ranking do dia.";
@@ -2103,16 +2100,16 @@ if (typeof document !== "undefined") {
       starsHtml +
       (result.isRecord ? '<div class="record-badge">🏆 Novo recorde pessoal!</div>' : "") +
       '<div class="big-score">' + fmt(result.score) + '</div><div style="color:var(--muted)">pontos</div>' +
-      '<div class="match-clubs">' + result.clubs.map(function (id) { return miniPiece(id); }).join("") + "</div>" +
       '<div class="result-lines">' +
       "<div><span>Modo</span><strong>" + MODE_INFO[result.mode].short +
         (result.mode === "levels" ? " " + result.level : "") + "</strong></div>" +
-      "<div><span>Liga</span><strong>" + (result.league === "br" ? "🇧🇷 Brasil" : "🇪🇺 Europa") + "</strong></div>" +
       "<div><span>Maior combo</span><strong>x" + result.maxCombo + "</strong></div>" +
       "<div><span>Seu recorde</span><strong>" + fmt(state.me ? state.me.bestScore : result.score) + " pts</strong></div>" +
       "</div>" + achHtml + saveNote +
       '<div class="modal-actions">' +
-      '<button type="button" class="btn btn-primary" id="playAgainBtn">Jogar de novo</button>' + nextLevelBtn +
+      '<button type="button" class="btn btn-primary" id="playAgainBtn">' +
+      (result.mode === "daily" ? "Jogar o Desafio do Dia de novo" : "Nova rodada aleatória") +
+      "</button>" + nextLevelBtn +
       '<button type="button" class="btn btn-ghost" id="shareBtn">📸 Compartilhar resultado</button>' +
       '<button type="button" class="btn btn-ghost" id="backBtn">Voltar ao menu</button>' +
       "</div></div></div>";
@@ -2181,8 +2178,7 @@ if (typeof document !== "undefined") {
     ctx.fillText("Jewels Clubs", size / 2, 130);
     ctx.fillStyle = "#f7c500";
     ctx.font = "800 44px system-ui, sans-serif";
-    ctx.fillText(MODE_INFO[result.mode].short + (result.mode === "levels" ? " " + result.level : "") +
-      " · " + (result.league === "br" ? "Brasil" : "Europa"), size / 2, 205);
+    ctx.fillText(MODE_INFO[result.mode].short + (result.mode === "levels" ? " " + result.level : ""), size / 2, 205);
     ctx.fillStyle = "#a7aed1";
     ctx.font = "500 40px system-ui, sans-serif";
     ctx.fillText(state.me ? state.me.nickname : "Jogador", size / 2, 275);
@@ -2198,47 +2194,26 @@ if (typeof document !== "undefined") {
     for (var i = 1; i <= 3; i++) stars += i <= result.stars ? "★ " : "☆ ";
     ctx.fillText(stars.trim(), size / 2, 680);
 
-    Promise.all(result.clubs.map(function (id) { return loadImage("assets/" + id + ".png"); }))
-      .then(function (images) {
-        var pieceSize = 128, gap = 18;
-        var totalW = images.length * pieceSize + (images.length - 1) * gap;
-        var startX = (size - totalW) / 2, y = 740;
-        images.forEach(function (img, idx) {
-          var club = CLUB_BY_ID[result.clubs[idx]];
-          var x = startX + idx * (pieceSize + gap);
-          var g = ctx.createLinearGradient(x, y, x + pieceSize, y + pieceSize);
-          g.addColorStop(0, club.color);
-          g.addColorStop(1, club.color2);
-          ctx.fillStyle = g;
-          roundRect(ctx, x, y, pieceSize, pieceSize, 28);
-          ctx.fill();
-          if (img) {
-            var scale = Math.min((pieceSize * 0.86) / img.width, (pieceSize * 0.86) / img.height);
-            var w = img.width * scale, h = img.height * scale;
-            ctx.drawImage(img, x + (pieceSize - w) / 2, y + (pieceSize - h) / 2, w, h);
-          }
-        });
-        ctx.fillStyle = "#a7aed1";
-        ctx.font = "500 36px system-ui, sans-serif";
-        ctx.fillText("Match-3 gratuito com escudos de clubes", size / 2, 980);
-        ctx.fillText("domfelipe96.github.io/JewelsClubs", size / 2, 1030);
+    ctx.fillStyle = "#a7aed1";
+    ctx.font = "500 36px system-ui, sans-serif";
+    ctx.fillText("Match-3 gratuito com escudos de clubes", size / 2, 830);
+    ctx.fillText("domfelipe96.github.io/JewelsClubs", size / 2, 890);
 
-        canvas.toBlob(function (blob) {
-          if (!blob) { toast("Não foi possível gerar a imagem."); return; }
-          var fileName = "jewels-clubs-resultado.png";
-          var shareText = "Fiz " + fmt(result.score) + " pontos no Jewels Clubs (" +
-            MODE_INFO[result.mode].short + ")! ⚽";
-          var file = null;
-          try { file = new File([blob], fileName, { type: "image/png" }); } catch (e) {}
-          if (file && navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
-            navigator.share({ files: [file], title: "Jewels Clubs", text: shareText })
-              .catch(function () { downloadBlob(blob, fileName); });
-          } else {
-            downloadBlob(blob, fileName);
-            toast("Imagem do resultado baixada! 📸");
-          }
-        }, "image/png");
-      });
+    canvas.toBlob(function (blob) {
+      if (!blob) { toast("Não foi possível gerar a imagem."); return; }
+      var fileName = "jewels-clubs-resultado.png";
+      var shareText = "Fiz " + fmt(result.score) + " pontos no Jewels Clubs (" +
+        MODE_INFO[result.mode].short + ")! ⚽";
+      var file = null;
+      try { file = new File([blob], fileName, { type: "image/png" }); } catch (e) {}
+      if (file && navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
+        navigator.share({ files: [file], title: "Jewels Clubs", text: shareText })
+          .catch(function () { downloadBlob(blob, fileName); });
+      } else {
+        downloadBlob(blob, fileName);
+        toast("Imagem do resultado baixada! 📸");
+      }
+    }, "image/png");
   }
   function downloadBlob(blob, fileName) {
     var url = URL.createObjectURL(blob);

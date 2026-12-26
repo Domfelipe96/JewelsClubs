@@ -67,6 +67,11 @@ jobs:
             echo "Lista de clubes abaixo do tabuleiro não deve voltar."
             exit 1
           fi
+          if sed -n '/function showResultModal/,/function loadImage/p' app.js | grep -Eq 'match-clubs|<span>Liga</span>|Jogar de novo'; then
+            echo "Resultado final não deve mostrar clubes/liga nem repetir os mesmos clubes."
+            exit 1
+          fi
+          grep -q 'Nova rodada aleatória' app.js
           grep -q 'object-fit:contain' styles.css
           grep -q 'padding:8%' styles.css
 
