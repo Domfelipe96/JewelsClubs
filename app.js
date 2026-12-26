@@ -622,7 +622,7 @@ if (typeof document !== "undefined") {
   function updateChrome() {
     var logged = !!state.me;
     tabbarEl.hidden = !logged || !!game.active;
-    topbarUserEl.hidden = !logged;
+    topbarUserEl.hidden = !logged || !!game.active || !!game.starting;
     if (logged) topbarNickEl.textContent = state.me.nickname || "";
     Array.prototype.forEach.call(tabbarEl.querySelectorAll(".tab-btn"), function (btn) {
       btn.classList.toggle("active", btn.getAttribute("data-tab") === state.tab);
@@ -1330,6 +1330,7 @@ if (typeof document !== "undefined") {
   }
 
   function renderTab() {
+    if (game.active || game.starting) return; // rodada em andamento não troca de tela
     if (!state.me) { renderAuth("login"); return; }
     updateChrome();
     window.scrollTo(0, 0);
@@ -1355,7 +1356,8 @@ if (typeof document !== "undefined") {
     timeLeft: null, timerId: null, startedAtMs: 0, objective: null,
     featuredClub: null, marked: {}, markedTotal: 0, markedCleared: 0,
     collectedFeatured: 0, selected: null, hintCells: null, hintTimer: null,
-    pieceEls: {}, stats: null, finished: false, dailyDate: null
+    pieceEls: {}, stats: null, finished: false, dailyDate: null,
+    starting: false, matchSeq: 0
   };
   function freshMatchStats() {
     return {
@@ -1367,7 +1369,11 @@ if (typeof document !== "undefined") {
   function wait(ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); }
 
   function startMatch(mode, level) {
-    if (game.active) return;
+    // Uma rodada por vez: cliques repetidos/respostas atrasadas nunca
+    // substituem o tabuleiro de uma partida já em andamento.
+    if (game.active || game.starting) return;
+    game.starting = true;
+    var startSeq = ++game.matchSeq;
     var difficulty = mode === "daily" ? "normal"
       : mode === "levels" ? LEVELS[level - 1].difficulty
       : state.difficulty;
@@ -1376,8 +1382,12 @@ if (typeof document !== "undefined") {
       method: "POST",
       body: { mode: mode, difficulty: difficulty, level: mode === "levels" ? level : null }
     }).then(function (data) {
+      if (startSeq !== game.matchSeq || game.active) return;
+      game.starting = false;
       setupMatch(mode, level, difficulty, data);
     }).catch(function (err) {
+      if (startSeq !== game.matchSeq) return;
+      game.starting = false;
       if (err.status === 401) { renderAuth("login"); return; }
       toast(err.message, 4500);
       state.tab = "play";
@@ -1770,6 +1780,7 @@ if (typeof document !== "undefined") {
     var pb = game.board[b[0]][b[1]];
     if (!pa || !pb) return;
     game.busy = true;
+    var swapSeq = game.matchSeq;
     SFX.swap();
     Engine.swapCells(game.board, a, b);
     layoutPieces();
@@ -1777,6 +1788,7 @@ if (typeof document !== "undefined") {
     var bothSpecial = pa.special && pb.special;
     var goldenSwap = !bothSpecial && (pa.special === "golden" || pb.special === "golden");
     wait(150).then(function () {
+      if (swapSeq !== game.matchSeq || !game.active) { game.busy = false; return; }
       if (bothSpecial) {
         consumeMove();
         var cells = Engine.comboBlast(game.board, b, a);

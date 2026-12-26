@@ -72,6 +72,8 @@ jobs:
             exit 1
           fi
           grep -q 'Nova rodada aleatória' app.js
+          grep -q 'game.active || game.starting' app.js
+          grep -q 'Sem jogadas possíveis: embaralhando' app.js
           grep -q 'object-fit:contain' styles.css
           grep -q 'padding:8%' styles.css
 
