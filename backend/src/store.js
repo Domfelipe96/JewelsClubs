@@ -82,7 +82,13 @@ class MemoryStore {
 class MongoStore {
   constructor(uri, dbName = "jewelsclubs") {
     const { MongoClient } = require("mongodb");
-    this.client = new MongoClient(uri, { serverSelectionTimeoutMS: 10000 });
+    this.client = new MongoClient(uri, {
+      serverSelectionTimeoutMS: 10000,
+      connectTimeoutMS: 10000,
+      socketTimeoutMS: 20000,
+      heartbeatFrequencyMS: 10000,
+      maxPoolSize: 5,
+    });
     this.dbName = dbName;
   }
   async init() {
