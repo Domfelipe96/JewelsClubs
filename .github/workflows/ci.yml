@@ -130,8 +130,13 @@ jobs:
             exit 1
           fi
           grep -q 'padding:8%' styles.css
-          # Divulgação pública: cold start amigável, filtro de apelidos,
+          # Divulgação pública: faixa demonstrativa antes do formulário
+          # de login/cadastro, cold start amigável, filtro de apelidos,
           # privacidade e aviso de projeto de fã.
+          grep -q 'Projeto demonstrativo' app.js
+          grep -q 'pode testar com dados fictícios. Use uma senha exclusiva deste teste' app.js
+          grep -q 'demoBanner + tabsHtml + formHtml' app.js
+          grep -q '.demo-banner{' styles.css
           grep -q 'Acordando o servidor… pode levar alguns segundos na primeira vez' app.js
           grep -q 'function warmUpServer' app.js
           grep -q 'dataset.submitting' app.js

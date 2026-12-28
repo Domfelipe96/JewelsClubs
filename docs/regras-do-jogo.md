@@ -153,6 +153,9 @@ e sem corte. Nada de pedras/gemas genéricas; só clubes atuais do jogo
   no servidor (normalizando acentos, caixa, separadores e trocas por
   números), com mensagem amigável pedindo outro apelido. Apelido normal
   de torcedor e palavra comum que só contém o trecho não são barrados.
+- **Faixa demonstrativa:** login e cadastro exibem, antes do formulário,
+  "Projeto demonstrativo — pode testar com dados fictícios. Use uma
+  senha exclusiva deste teste, diferente das suas outras senhas."
 - **Privacidade e fã:** o cadastro avisa que o e-mail é usado só para
   login/recuperação e que o apelido aparece no ranking; cadastro e
   rodapés exibem "Projeto de fã, sem afiliação oficial com os clubes".

@@ -763,6 +763,12 @@ if (typeof document !== "undefined") {
       });
     });
   }
+  // Faixa clara de projeto demonstrativo (padrão Leaf Tech/Museu),
+  // visível antes do formulário de login e de cadastro.
+  var DEMO_BANNER_HTML =
+    '<p class="demo-banner" role="note">🧪 <strong>Projeto demonstrativo</strong> — ' +
+    "pode testar com dados fictícios. Use uma senha exclusiva deste teste, " +
+    "diferente das suas outras senhas.</p>";
   var PRIVACY_NOTE_HTML =
     '<p class="privacy-note">🔒 Privacidade: seu e-mail é usado só para login e ' +
     "recuperação de senha. Seu apelido aparece no ranking.</p>";
@@ -922,9 +928,10 @@ if (typeof document !== "undefined") {
         (state.recoveryAvailable === false ? "" : " hidden") +
         ">Recuperação de senha por e-mail indisponível no momento.</p>";
     }
+    var demoBanner = (mode === "login" || mode === "register") ? DEMO_BANNER_HTML : "";
     appEl.innerHTML =
       '<div class="auth-wrap">' + heroHtml() +
-      '<section class="auth-card">' + configNoticeHtml() + tabsHtml + formHtml + recoveryNote +
+      '<section class="auth-card">' + configNoticeHtml() + demoBanner + tabsHtml + formHtml + recoveryNote +
       FAN_NOTE_HTML +
       "</section></div>";
     warmUpServer();
