@@ -62,6 +62,7 @@ test("health e config", async (t) => {
   const config = await req("GET", "/api/config");
   assert.equal(config.json.ok, true);
   assert.equal(config.json.recoveryAvailable, false);
+  assert.equal(config.json.nicknameFilter, true);
   assert.equal(config.json.dailyDate, "2026-12-26");
   assert.equal(typeof config.json.serverNow, "number");
 });
@@ -93,6 +94,29 @@ test("register, login, senha errada e sem token 401", async (t) => {
 
   await req("POST", "/api/logout", { token: login.json.token, body: {} });
   assert.equal((await req("GET", "/api/state", { token: login.json.token })).status, 401);
+});
+
+test("apelido ofensivo é recusado e apelido normal de torcedor entra", async (t) => {
+  const { req, advance } = await boot(t);
+  const ofensivos = [
+    "Puta10", "p.u.t.a", "F0d4-se", "ViadoFC", "Cuzão", "puuuta",
+    "Caralho10", "FuckYou", "NaziFC", "xMerda",
+  ];
+  for (const [i, nickname] of ofensivos.entries()) {
+    const res = await req("POST", "/api/register", {
+      body: { nickname, email: `ofensivo${i}@exemplo.com`, password: "senha-segura-1" },
+    });
+    assert.equal(res.status, 400, nickname);
+    assert.equal(res.json.error, "nickname_not_allowed", nickname);
+    assert.match(res.json.message, /Escolha outro apelido/);
+  }
+  advance(16 * 60 * 1000); // sai da janela do limite de cadastros
+  // Normais de torcedor e palavras comuns que só contêm o trecho.
+  for (const nickname of ["FielTorcedor", "Mengao10", "Timao1910", "Computador10", "DisputaFC"]) {
+    const created = await register(req, nickname);
+    assert.equal(created.me.nickname, nickname);
+    assert.equal(created.me.role, "player");
+  }
 });
 
 test("start/finish válido, idempotente e atualiza recorde/histórico", async (t) => {

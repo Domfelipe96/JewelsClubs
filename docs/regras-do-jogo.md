@@ -146,3 +146,17 @@ escudo real do clube dentro da peça colorida pela cor predominante,
 ocupando cerca de 78% da peça com respiro proporcional à própria peça
 e sem corte. Nada de pedras/gemas genéricas; só clubes atuais do jogo
 (com Criciúma e Roma, sem clubes removidos) e nenhuma peça verde.
+
+## Divulgação pública (cadastro e espera)
+
+- **Apelido no ranking:** cadastro recusa apelido ofensivo no cliente e
+  no servidor (normalizando acentos, caixa, separadores e trocas por
+  números), com mensagem amigável pedindo outro apelido. Apelido normal
+  de torcedor e palavra comum que só contém o trecho não são barrados.
+- **Privacidade e fã:** o cadastro avisa que o e-mail é usado só para
+  login/recuperação e que o apelido aparece no ranking; cadastro e
+  rodapés exibem "Projeto de fã, sem afiliação oficial com os clubes".
+- **Servidor acordando:** login/cadastro aparecem na hora e o servidor
+  gratuito é acordado em segundo plano; se o envio passar de ~2,5s,
+  a tela mostra "Acordando o servidor… pode levar alguns segundos na
+  primeira vez", sem travar a tela e sem duplicar o envio.

@@ -130,6 +130,17 @@ jobs:
             exit 1
           fi
           grep -q 'padding:8%' styles.css
+          # Divulgação pública: cold start amigável, filtro de apelidos,
+          # privacidade e aviso de projeto de fã.
+          grep -q 'Acordando o servidor… pode levar alguns segundos na primeira vez' app.js
+          grep -q 'function warmUpServer' app.js
+          grep -q 'dataset.submitting' app.js
+          grep -q 'function offensiveNickname' app.js
+          grep -q 'offensiveNickname' backend/src/app.js
+          grep -q 'nickname_not_allowed' backend/src/app.js
+          grep -q 'seu e-mail é usado só para login e' app.js
+          grep -q 'Seu apelido aparece no ranking' app.js
+          test "$(grep -c 'Projeto de fã, sem afiliação oficial com os clubes' app.js)" -ge 3
 
       - name: Conferir a sintaxe do backend
         run: |

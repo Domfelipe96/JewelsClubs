@@ -313,3 +313,8 @@ a{color:var(--accent)}
 .mode-card.selected{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
 .level-btn.selected{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
 .game-head-btns{display:flex;gap:8px;flex-wrap:wrap}
+
+/* Divulgação pública: espera amigável, privacidade e rodapé de fã */
+.form-wait{display:flex;align-items:center;gap:10px;background:rgba(56,189,248,.13);border:1px solid var(--accent2);color:#e0f2fe;border-radius:12px;padding:11px 14px;margin-top:14px;font-size:.92rem;line-height:1.45}
+.spinner-small{width:20px;height:20px;margin:0;flex:none;border-width:3px}
+.privacy-note{color:var(--muted);font-size:.85rem;line-height:1.5;margin:0 0 14px}

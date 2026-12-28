@@ -479,7 +479,7 @@ if (typeof document !== "undefined") {
   var PREFS_KEY = "jewelsclubs_prefs";
   var state = {
     token: null, me: null, profile: null, rankings: null, history: [],
-    recoveryAvailable: false, dailyDate: null, serverNow: null,
+    recoveryAvailable: null, dailyDate: null, serverNow: null, serverAwake: false,
     tab: "play", rankingTab: "general",
     difficulty: "normal", // easy | normal | hard
     prefs: { sound: true, vibration: true }
@@ -510,6 +510,7 @@ if (typeof document !== "undefined") {
       headers: headers,
       body: options.body ? JSON.stringify(options.body) : undefined
     }).then(function (res) {
+      state.serverAwake = true;
       return res.text().then(function (text) {
         var data = null;
         try { data = text ? JSON.parse(text) : null; } catch (e) { /* não-JSON */ }
@@ -718,6 +719,56 @@ if (typeof document !== "undefined") {
     return '<div class="notice">🛠️ O servidor do Jewels Clubs está em preparação. ' +
       "O cadastro e o login serão liberados assim que ele entrar no ar.</div>";
   }
+  // Mesmo filtro básico do servidor: apelido ofensivo não entra no
+  // ranking. Normaliza acentos/caixa/separadores/trocas por números e
+  // confere por palavra/início/fim, sem barrar apelido normal de torcedor
+  // nem palavra comum que só contém o trecho ("Computador10").
+  var OFFENSIVE_NICKNAME_STEMS = [
+    "puta", "puto", "putaria", "caralho", "porra", "merda", "bosta",
+    "foda", "fodase", "fodao", "cuzao", "cuzinho", "arrombado", "babaca",
+    "otario", "corno", "chifrudo", "viado", "bicha", "traveco", "macaco",
+    "nazi", "hitler", "estupro", "estuprador", "pedofilo", "pedofilia",
+    "fuck", "shit", "bitch", "asshole", "dick", "pussy", "cunt",
+    "nigger", "nigga", "faggot", "retard", "whore", "slut", "rape",
+    "rapist", "pedophile"
+  ];
+  var NICKNAME_NOT_ALLOWED_MSG =
+    "Esse apelido não pode aparecer no ranking. Escolha outro apelido, por favor. 🙂";
+  var SAFE_NICKNAME_PREFIXES = [
+    "computador", "disputa", "reputacao", "deputado", "amputado"
+  ];
+  function offensiveNickname(value) {
+    var spaced = String(value || "")
+      .replace(/([a-zà-ÿ])([A-ZÀ-Þ])/g, "$1 $2")
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[@4]/g, "a").replace(/0/g, "o").replace(/[1!|]/g, "i")
+      .replace(/3/g, "e").replace(/[5$]/g, "s").replace(/7/g, "t")
+      .replace(/[^a-z0-9]+/g, " ").trim();
+    if (!spaced) return false;
+    var tokens = spaced.split(" ").filter(Boolean);
+    var compact = tokens.join("");
+    var candidates = tokens.concat([compact, compact.replace(/(.)\1+/g, "$1")]);
+    tokens.forEach(function (token) { candidates.push(token.replace(/(.)\1+/g, "$1")); });
+    return candidates.some(function (candidate) {
+      var core = candidate.replace(/^[0-9]+|[0-9]+$/g, "");
+      if (SAFE_NICKNAME_PREFIXES.some(function (safe) { return core.indexOf(safe) === 0; })) return false;
+      if (core === "cu" || core === "kkk") return true;
+      return OFFENSIVE_NICKNAME_STEMS.some(function (stem) {
+        var stemCollapsed = stem.replace(/(.)\1+/g, "$1");
+        return core === stem || core === stemCollapsed ||
+          core.indexOf(stem) === 0 || core.slice(-stem.length) === stem ||
+          core.indexOf(stemCollapsed) === 0 ||
+          core.slice(-stemCollapsed.length) === stemCollapsed;
+      });
+    });
+  }
+  var PRIVACY_NOTE_HTML =
+    '<p class="privacy-note">🔒 Privacidade: seu e-mail é usado só para login e ' +
+    "recuperação de senha. Seu apelido aparece no ranking.</p>";
+  var FAN_NOTE_HTML =
+    '<p class="footer-note">Projeto de fã, sem afiliação oficial com os clubes.<br>' +
+    "Jogo gratuito, só por pontos e ranking — sem dinheiro, sem apostas e sem prêmios.</p>";
   function passwordField(id, label, autocomplete, hint) {
     return '<div class="field"><label for="' + id + '">' + label + "</label>" +
       '<div class="password-wrap"><input id="' + id + '" type="password" autocomplete="' + autocomplete +
@@ -736,8 +787,51 @@ if (typeof document !== "undefined") {
   function setFormBusy(form, busy, busyText) {
     var btn = form.querySelector('button[type="submit"]');
     if (!btn) return;
-    if (busy) { btn.dataset.original = btn.textContent; btn.textContent = busyText || "Aguarde…"; btn.disabled = true; }
-    else { btn.textContent = btn.dataset.original || btn.textContent; btn.disabled = !API_CONFIGURED; }
+    if (busy) {
+      form.dataset.submitting = "1";
+      form.setAttribute("aria-busy", "true");
+      btn.dataset.original = btn.textContent;
+      btn.textContent = busyText || "Aguarde…";
+      btn.disabled = true;
+      // Servidor gratuito pode demorar para acordar na primeira vez:
+      // avisa com calma, sem travar a tela e sem precisar tocar de novo.
+      clearTimeout(form._slowTimer);
+      form._slowTimer = setTimeout(function () {
+        if (form.dataset.submitting !== "1") return;
+        var box = form.querySelector(".form-wait");
+        if (!box) {
+          box = document.createElement("div");
+          box.className = "form-wait";
+          box.setAttribute("role", "status");
+          form.appendChild(box);
+        }
+        box.innerHTML = '<span class="spinner spinner-small" aria-hidden="true"></span>' +
+          "Acordando o servidor… pode levar alguns segundos na primeira vez. " +
+          "Não precisa tocar de novo. ☕";
+        box.hidden = false;
+      }, 2500);
+    } else {
+      delete form.dataset.submitting;
+      form.removeAttribute("aria-busy");
+      clearTimeout(form._slowTimer);
+      var waitBox = form.querySelector(".form-wait");
+      if (waitBox) waitBox.hidden = true;
+      btn.textContent = btn.dataset.original || btn.textContent;
+      btn.disabled = !API_CONFIGURED;
+    }
+  }
+  // Acorda o servidor gratuito em segundo plano enquanto a pessoa digita,
+  // para o login/cadastro não pagar o cold start inteiro no envio.
+  var warmUpPromise = null;
+  function warmUpServer() {
+    if (!API_CONFIGURED || state.serverAwake) return;
+    if (warmUpPromise) return;
+    warmUpPromise = api("/api/config").then(function (data) {
+      applyState(data);
+      var note = document.getElementById("recoveryNote");
+      if (note) note.hidden = state.recoveryAvailable !== false;
+    }).catch(function () { /* o envio mostra o erro, se houver */ })
+      .then(function () { warmUpPromise = null; });
   }
   function showFormError(form, msg) {
     var box = form.querySelector(".form-error");
@@ -782,6 +876,7 @@ if (typeof document !== "undefined") {
         '<div class="field"><label for="email">E-mail</label>' +
         '<input id="email" type="email" autocomplete="email" required placeholder="voce@email.com"></div>' +
         passwordField("password", "Senha", "new-password", "Mínimo de 8 caracteres.") +
+        PRIVACY_NOTE_HTML +
         '<button type="submit" class="btn btn-primary btn-block"' + (API_CONFIGURED ? "" : " disabled") + ">Criar conta e jogar</button>" +
         "</form>" +
         '<div class="auth-links">Já tem conta? <button type="button" data-go="login">Entrar</button></div>';
@@ -822,14 +917,17 @@ if (typeof document !== "undefined") {
         '<button type="button" data-go="register" class="' + (mode === "register" ? "active" : "") + '">Criar conta</button></div>'
       : '<h2 style="margin-top:0">Recuperar senha</h2>';
     var recoveryNote = "";
-    if (mode === "login" && API_CONFIGURED && !state.recoveryAvailable) {
-      recoveryNote = '<p class="free-note">Recuperação de senha por e-mail indisponível no momento.</p>';
+    if (mode === "login" && API_CONFIGURED) {
+      recoveryNote = '<p class="free-note" id="recoveryNote"' +
+        (state.recoveryAvailable === false ? "" : " hidden") +
+        ">Recuperação de senha por e-mail indisponível no momento.</p>";
     }
     appEl.innerHTML =
       '<div class="auth-wrap">' + heroHtml() +
       '<section class="auth-card">' + configNoticeHtml() + tabsHtml + formHtml + recoveryNote +
-      '<p class="free-note">Jogo gratuito, só por pontos e ranking.<br>Sem dinheiro, sem apostas e sem prêmios.</p>' +
+      FAN_NOTE_HTML +
       "</section></div>";
+    warmUpServer();
     bindPasswordToggles(appEl);
     Array.prototype.forEach.call(appEl.querySelectorAll("[data-go]"), function (btn) {
       btn.addEventListener("click", function () { renderAuth(btn.getAttribute("data-go")); });
@@ -839,19 +937,23 @@ if (typeof document !== "undefined") {
     if (authForm) {
       authForm.addEventListener("submit", function (ev) {
         ev.preventDefault();
-        if (!API_CONFIGURED) return;
+        if (!API_CONFIGURED || authForm.dataset.submitting === "1") return;
         var email = document.getElementById("email").value.trim();
         var password = document.getElementById("password").value;
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return showFormError(authForm, "Informe um e-mail válido.");
         if (password.length < 8) return showFormError(authForm, "A senha precisa ter pelo menos 8 caracteres.");
+        var nickname = mode === "register" ? document.getElementById("nickname").value.trim() : "";
+        if (mode === "register") {
+          if (nickname.length < 3 || nickname.length > 20) {
+            return showFormError(authForm, "O apelido precisa ter de 3 a 20 caracteres.");
+          }
+          if (offensiveNickname(nickname)) {
+            return showFormError(authForm, NICKNAME_NOT_ALLOWED_MSG);
+          }
+        }
         setFormBusy(authForm, true, mode === "register" ? "Criando conta…" : "Entrando…");
         var request;
         if (mode === "register") {
-          var nickname = document.getElementById("nickname").value.trim();
-          if (nickname.length < 3 || nickname.length > 20) {
-            setFormBusy(authForm, false);
-            return showFormError(authForm, "O apelido precisa ter de 3 a 20 caracteres.");
-          }
           request = api("/api/register", { method: "POST", body: { nickname: nickname, email: email, password: password } });
         } else {
           request = api("/api/login", { method: "POST", body: { email: email, password: password } });
@@ -866,7 +968,7 @@ if (typeof document !== "undefined") {
     if (recoverRequest) {
       recoverRequest.addEventListener("submit", function (ev) {
         ev.preventDefault();
-        if (!API_CONFIGURED) return;
+        if (!API_CONFIGURED || recoverRequest.dataset.submitting === "1") return;
         var email = document.getElementById("email").value.trim();
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return showFormError(recoverRequest, "Informe um e-mail válido.");
         setFormBusy(recoverRequest, true, "Enviando…");
@@ -886,7 +988,7 @@ if (typeof document !== "undefined") {
     if (recoverConfirm) {
       recoverConfirm.addEventListener("submit", function (ev) {
         ev.preventDefault();
-        if (!API_CONFIGURED) return;
+        if (!API_CONFIGURED || recoverConfirm.dataset.submitting === "1") return;
         var email = document.getElementById("email").value.trim();
         var code = document.getElementById("code").value.trim();
         var password = document.getElementById("password").value;
@@ -1039,8 +1141,9 @@ if (typeof document !== "undefined") {
       '<p>Modo de jogo e dificuldade ficam no menu de nova partida. ' +
       "Os clubes são sempre sorteados: só brasileiros ou só europeus, nunca misturados.</p></div>" +
       howToHtml() +
-      '<p class="footer-note">Jewels Clubs é gratuito e feito para se divertir: pontos e ranking, sem dinheiro e sem prêmios.<br>' +
-      "Escudos dos clubes obtidos via Wikipédia/Wikimedia (créditos em assets/CREDITOS.md). Sem afiliação com os clubes.</p>";
+      '<p class="footer-note">Projeto de fã, sem afiliação oficial com os clubes.<br>' +
+      "Jewels Clubs é gratuito e feito para se divertir: pontos e ranking, sem dinheiro e sem prêmios.<br>" +
+      "Escudos dos clubes obtidos via Wikipédia/Wikimedia (créditos em assets/CREDITOS.md).</p>";
 
     document.getElementById("newGameBtn").addEventListener("click", function () {
       openNewGameMenu();
@@ -1360,7 +1463,8 @@ if (typeof document !== "undefined") {
       '<section class="card"><h3>🕘 Últimas partidas</h3>' + historyHtml + "</section>" +
 
       '<button type="button" class="btn btn-danger btn-block" id="profileLogoutBtn">Sair da conta</button>' +
-      '<p class="footer-note">Jewels Clubs — gratuito, sem dinheiro e sem prêmios.</p>';
+      '<p class="footer-note">Projeto de fã, sem afiliação oficial com os clubes.<br>' +
+      "Jewels Clubs — gratuito, sem dinheiro e sem prêmios.</p>";
 
     function statBox(value, label) {
       return '<div class="stat-box"><div class="stat-value">' + value + '</div><div class="stat-label">' + label + "</div></div>";
@@ -2404,24 +2508,33 @@ if (typeof document !== "undefined") {
       renderAuth("login");
       return;
     }
+    if (!state.token) {
+      // Mostra login/cadastro na hora; o servidor gratuito acorda em
+      // segundo plano (warmUpServer) enquanto a pessoa digita.
+      renderAuth("login");
+      return;
+    }
+    var slowTimer = setTimeout(function () {
+      var loadingText = document.getElementById("loadingText");
+      if (loadingText) {
+        loadingText.textContent =
+          "Acordando o servidor… pode levar alguns segundos na primeira vez. ☕";
+      }
+    }, 2500);
     api("/api/config").then(function (data) {
       applyState(data);
     }).catch(function () { /* config é opcional para abrir a tela */ })
     .then(function () {
-      if (state.token) {
-        return api("/api/state").then(function (data) {
-          applyState(data);
-          state.tab = "play";
-          renderTab();
-        }).catch(function (err) {
-          if (err.status === 401) renderAuth("login");
-          else {
-            renderAuth("login");
-            toast(err.message, 4500);
-          }
-        });
-      }
-      renderAuth("login");
+      return api("/api/state").then(function (data) {
+        clearTimeout(slowTimer);
+        applyState(data);
+        state.tab = "play";
+        renderTab();
+      }).catch(function (err) {
+        clearTimeout(slowTimer);
+        renderAuth("login");
+        if (err.status !== 401) toast(err.message, 4500);
+      });
     });
   }
   init();
