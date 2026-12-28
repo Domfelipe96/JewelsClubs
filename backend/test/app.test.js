@@ -18,13 +18,14 @@ async function boot(t, envExtra = {}, fetchImpl) {
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   t.after(() => server.close());
   const base = `http://127.0.0.1:${server.address().port}`;
-  async function req(method, path, { token, body, origin } = {}) {
+  async function req(method, path, { token, body, origin, headers } = {}) {
     const res = await fetch(base + path, {
       method,
       headers: {
         "Content-Type": "application/json",
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(origin ? { Origin: origin } : {}),
+        ...(headers || {}),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
@@ -448,4 +449,77 @@ test("CORS: origem negada 403, origem permitida recebe cabeçalho", async (t) =>
   assert.equal(allowed.status, 200);
   assert.equal(allowed.headers.get("access-control-allow-origin"), "https://domfelipe96.github.io");
   assert.equal(allowed.headers.get("x-content-type-options"), "nosniff");
+});
+
+test("segurança: cadastro duplicado genérico, sem enumeração de contas", async (t) => {
+  const { req } = await boot(t);
+  const created = await register(req, "TorcedorSeguro");
+  const sameEmail = await req("POST", "/api/register", {
+    body: { nickname: "OutroApelido", email: created.me.email, password: "senha-segura-1" },
+  });
+  const sameNickname = await req("POST", "/api/register", {
+    body: { nickname: "torcedorseguro", email: "outro@exemplo.com", password: "senha-segura-1" },
+  });
+  for (const res of [sameEmail, sameNickname]) {
+    assert.equal(res.status, 409);
+    assert.equal(res.json.error, "registration_unavailable");
+    assert.doesNotMatch(res.json.message, /já possui cadastro|já está em uso/);
+  }
+  assert.equal(sameEmail.json.message, sameNickname.json.message);
+  // Login: conta inexistente e senha errada, mesma resposta genérica.
+  const unknown = await req("POST", "/api/login", {
+    body: { email: "ninguem@exemplo.com", password: "senha-segura-1" },
+  });
+  const wrong = await req("POST", "/api/login", {
+    body: { email: created.me.email, password: "senha-errada-1" },
+  });
+  assert.equal(unknown.status, 401);
+  assert.deepEqual(unknown.json, wrong.json);
+});
+
+test("segurança: rate limit por e-mail com Retry-After e headers", async (t) => {
+  const { req } = await boot(t);
+  let last;
+  for (let i = 0; i < 21; i += 1) {
+    // IPs forjados diferentes no início do XFF não escapam do limite por e-mail.
+    last = await req("POST", "/api/login", {
+      body: { email: "alvo@exemplo.com", password: "senha-errada-1" },
+      headers: { "X-Forwarded-For": `10.0.0.${i}, 203.0.113.7` },
+    });
+  }
+  assert.equal(last.status, 429);
+  assert.equal(last.json.error, "rate_limited");
+  assert.ok(last.headers.get("retry-after"));
+  assert.equal(last.headers.get("x-frame-options"), "DENY");
+  assert.match(last.headers.get("content-security-policy"), /default-src 'none'/);
+  assert.ok(last.headers.get("permissions-policy"));
+  assert.ok(last.headers.get("strict-transport-security"));
+});
+
+test("segurança: TOKEN_SECRET usa HMAC e aceita sessão legada na transição", async (t) => {
+  const { sha256, hmacSha256 } = require("../src/security");
+  const secret = "segredo-de-teste-longo-e-aleatorio";
+  const { req, store } = await boot(t, { TOKEN_SECRET: secret });
+  const created = await register(req, "ComHmac");
+  const sessions = [...store.sessions.values()];
+  assert.equal(sessions.length, 1);
+  assert.equal(sessions[0].tokenHash, hmacSha256(secret, created.token));
+  assert.notEqual(sessions[0].tokenHash, sha256(created.token));
+  // Sessão antiga (hash legado) continua válida após ligar o segredo.
+  const legacyToken = "token-legado-de-teste";
+  await store.createSession({
+    tokenHash: sha256(legacyToken), accountId: created.me.id,
+    createdAt: Date.now(), expiresAt: Date.now() + 60000,
+  });
+  assert.equal((await req("GET", "/api/state", { token: legacyToken })).status, 200);
+  assert.equal((await req("GET", "/api/state", { token: created.token })).status, 200);
+});
+
+test("dados fictícios de teste são aceitos sem travar a validação", async (t) => {
+  const { req } = await boot(t);
+  const res = await req("POST", "/api/register", {
+    body: { nickname: "Teste123", email: "teste@teste.com", password: "senha-de-teste" },
+  });
+  assert.equal(res.status, 201, JSON.stringify(res.json));
+  assert.equal(res.json.me.role, "player");
 });

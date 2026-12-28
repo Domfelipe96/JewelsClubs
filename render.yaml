@@ -17,6 +17,8 @@ services:
         value: jewelsclubs
       - key: ALLOWED_ORIGINS
         value: https://domfelipe96.github.io
+      - key: TOKEN_SECRET
+        sync: false
       - key: JEWELSCLUBS_BREVO_API_KEY
         sync: false
       - key: JEWELSCLUBS_BREVO_SENDER_EMAIL

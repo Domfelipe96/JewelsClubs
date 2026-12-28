@@ -30,6 +30,10 @@ function sha256(value) {
   return crypto.createHash("sha256").update(String(value)).digest("hex");
 }
 
+function hmacSha256(secret, value) {
+  return crypto.createHmac("sha256", String(secret)).update(String(value)).digest("hex");
+}
+
 function randomToken() {
   return crypto.randomBytes(32).toString("base64url");
 }
@@ -40,4 +44,4 @@ function safeEqual(a, b) {
   return crypto.timingSafeEqual(left, right);
 }
 
-module.exports = { hashPassword, verifyPassword, sha256, randomToken, safeEqual };
+module.exports = { hashPassword, verifyPassword, sha256, hmacSha256, randomToken, safeEqual };

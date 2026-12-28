@@ -2,7 +2,7 @@
 
 const http = require("node:http");
 const crypto = require("node:crypto");
-const { hashPassword, verifyPassword, sha256, randomToken, safeEqual } = require("./security");
+const { hashPassword, verifyPassword, sha256, hmacSha256, randomToken, safeEqual } = require("./security");
 const game = require("./game");
 
 const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
@@ -22,36 +22,70 @@ function createApp(options = {}) {
   const allowedOrigins = String(env.ALLOWED_ORIGINS || "https://domfelipe96.github.io")
     .split(",").map((item) => item.trim()).filter(Boolean);
   const rateBuckets = new Map();
+  const tokenSecret = String(env.TOKEN_SECRET || "").trim();
+  const tokenHash = (value) => tokenSecret ? hmacSha256(tokenSecret, value) : sha256(value);
+  const tokenHashCandidates = (value) =>
+    tokenSecret ? [hmacSha256(tokenSecret, value), sha256(value)] : [sha256(value)];
+  let dummyHashPromise = null;
+  const dummyPasswordHash = () => {
+    if (!dummyHashPromise) dummyHashPromise = hashPassword(randomToken());
+    return dummyHashPromise;
+  };
 
   const recoveryConfigured = () =>
     Boolean(env.JEWELSCLUBS_BREVO_API_KEY && env.JEWELSCLUBS_BREVO_SENDER_EMAIL);
 
-  function send(res, status, body, origin) {
+  const SECURITY_HEADERS = {
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
+    "Cross-Origin-Resource-Policy": "cross-origin",
+    "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  };
+  function send(res, status, body, origin, extraHeaders) {
     const payload = JSON.stringify(body);
     res.writeHead(status, {
       "Content-Type": "application/json; charset=utf-8",
       "Content-Length": Buffer.byteLength(payload),
-      "Cache-Control": "no-store",
-      "X-Content-Type-Options": "nosniff",
-      "X-Frame-Options": "DENY",
-      "Referrer-Policy": "no-referrer",
-      "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+      ...SECURITY_HEADERS,
       ...(origin ? { "Access-Control-Allow-Origin": origin, Vary: "Origin" } : {}),
+      ...(extraHeaders || {}),
     });
     res.end(payload);
   }
   const fail = (res, status, code, message, origin) =>
-    send(res, status, { ok: false, error: code, message }, origin);
+    send(res, status, { ok: false, error: code, message }, origin,
+      status === 429 ? { "Retry-After": "900" } : undefined);
 
-  function rateLimited(req, bucket, limit, windowMs) {
-    const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown")
-      .split(",")[0].trim();
-    const key = `${bucket}:${ip}`;
+  function clientIp(req) {
+    const forwarded = String(req.headers["x-forwarded-for"] || "")
+      .split(",").map((item) => item.trim()).filter(Boolean);
+    // Atrás do proxy da hospedagem, o último endereço é o acrescentado por
+    // ele; os da frente podem ser forjados pelo cliente.
+    return forwarded.length ? forwarded[forwarded.length - 1]
+      : String(req.socket.remoteAddress || "unknown");
+  }
+  function rateLimited(req, bucket, limit, windowMs, subject) {
     const current = now();
-    const entries = (rateBuckets.get(key) || []).filter((t) => current - t < windowMs);
-    entries.push(current);
-    rateBuckets.set(key, entries);
-    return entries.length > limit;
+    if (rateBuckets.size > 10000) {
+      for (const [key, entries] of rateBuckets) {
+        const fresh = entries.filter((t) => current - t < windowMs);
+        if (fresh.length) rateBuckets.set(key, fresh); else rateBuckets.delete(key);
+      }
+    }
+    const keys = [`${bucket}:ip:${clientIp(req)}`];
+    if (subject) keys.push(`${bucket}:subject:${sha256(String(subject).toLowerCase())}`);
+    let limited = false;
+    for (const key of keys) {
+      const entries = (rateBuckets.get(key) || []).filter((t) => current - t < windowMs);
+      entries.push(current);
+      rateBuckets.set(key, entries);
+      if (entries.length > limit) limited = true;
+    }
+    return limited;
   }
 
   async function readBody(req) {
@@ -269,7 +303,7 @@ function createApp(options = {}) {
   async function createSession(accountId) {
     const token = randomToken();
     await store.createSession({
-      tokenHash: sha256(token), accountId,
+      tokenHash: tokenHash(token), accountId,
       createdAt: now(), expiresAt: now() + SESSION_MS,
     });
     return token;
@@ -279,7 +313,11 @@ function createApp(options = {}) {
     if (!header.startsWith("Bearer ")) return null;
     const token = header.slice(7).trim();
     if (!token) return null;
-    const session = await store.getSessionByHash(sha256(token));
+    let session = null;
+    for (const hash of tokenHashCandidates(token)) {
+      session = await store.getSessionByHash(hash);
+      if (session) break;
+    }
     if (!session || session.expiresAt <= now()) return null;
     const account = await store.getAccountById(session.accountId);
     return account ? { account, token } : null;
@@ -534,6 +572,7 @@ function createApp(options = {}) {
       if (req.method === "OPTIONS") {
         if (!origin) return fail(res, 403, "origin_not_allowed", "Origem não permitida.");
         res.writeHead(204, {
+          ...SECURITY_HEADERS,
           "Access-Control-Allow-Origin": origin,
           "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
           "Access-Control-Allow-Headers": "Content-Type, Authorization",
@@ -570,7 +609,7 @@ function createApp(options = {}) {
       const body = method === "POST" ? await readBody(req) : {};
 
       if (method === "POST" && path === "/api/register") {
-        if (rateLimited(req, "register", 10, 15 * 60 * 1000)) {
+        if (rateLimited(req, "register", 10, 15 * 60 * 1000, cleanEmail(body.email))) {
           return fail(res, 429, "rate_limited", "Muitas tentativas. Aguarde alguns minutos.", origin);
         }
         const nickname = cleanNickname(body.nickname);
@@ -584,11 +623,12 @@ function createApp(options = {}) {
           return fail(res, 400, "nickname_not_allowed",
             "Esse apelido não pode aparecer no ranking. Escolha outro apelido, por favor. 🙂", origin);
         }
-        if (await store.getAccountByEmail(email)) {
-          return fail(res, 409, "email_taken", "Este e-mail já possui cadastro.", origin);
-        }
-        if (await store.getAccountByNicknameLower(nickname.toLowerCase())) {
-          return fail(res, 409, "nickname_taken", "Este apelido já está em uso no ranking.", origin);
+        // Resposta genérica: não revela se o e-mail já tem cadastro nem
+        // qual dos dois dados colidiu (sem enumeração de contas).
+        if ((await store.getAccountByEmail(email))
+            || (await store.getAccountByNicknameLower(nickname.toLowerCase()))) {
+          return fail(res, 409, "registration_unavailable",
+            "Não foi possível concluir o cadastro com esses dados. Se você já tem conta, entre ou recupere a senha; ou escolha outro apelido.", origin);
         }
         const account = await store.createAccount({
           nickname, nicknameLower: nickname.toLowerCase(), email,
@@ -604,13 +644,16 @@ function createApp(options = {}) {
       }
 
       if (method === "POST" && path === "/api/login") {
-        if (rateLimited(req, "login", 20, 15 * 60 * 1000)) {
+        if (rateLimited(req, "login", 20, 15 * 60 * 1000, cleanEmail(body.email))) {
           return fail(res, 429, "rate_limited", "Muitas tentativas. Aguarde alguns minutos.", origin);
         }
         const email = cleanEmail(body.email);
         const account = email ? await store.getAccountByEmail(email) : null;
-        const passwordOk = account && validPassword(body.password)
-          ? await verifyPassword(body.password, account.passwordHash) : false;
+        // Sem conta, verifica contra um hash descartável para o tempo de
+        // resposta não revelar se o e-mail existe.
+        const storedHash = account ? account.passwordHash : await dummyPasswordHash();
+        const passwordOk = validPassword(body.password)
+          ? await verifyPassword(body.password, storedHash) : false;
         if (!account || !passwordOk) {
           return fail(res, 401, "invalid_credentials", "E-mail ou senha incorretos.", origin);
         }
@@ -619,7 +662,7 @@ function createApp(options = {}) {
       }
 
       if (method === "POST" && path === "/api/password-reset/request") {
-        if (rateLimited(req, "reset-request", 5, 15 * 60 * 1000)) {
+        if (rateLimited(req, "reset-request", 5, 15 * 60 * 1000, cleanEmail(body.email))) {
           return fail(res, 429, "rate_limited", "Muitas tentativas. Aguarde alguns minutos.", origin);
         }
         if (!recoveryConfigured()) {
@@ -632,7 +675,7 @@ function createApp(options = {}) {
           const code = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
           await store.deleteResets(email);
           await store.createReset({
-            email, codeHash: sha256(`${email}:${code}`), attempts: 0,
+            email, codeHash: tokenHash(`${email}:${code}`), attempts: 0,
             createdAt: now(), expiresAt: now() + RESET_MS,
           });
           try {
@@ -649,7 +692,7 @@ function createApp(options = {}) {
       }
 
       if (method === "POST" && path === "/api/password-reset/confirm") {
-        if (rateLimited(req, "reset-confirm", 10, 15 * 60 * 1000)) {
+        if (rateLimited(req, "reset-confirm", 10, 15 * 60 * 1000, cleanEmail(body.email))) {
           return fail(res, 429, "rate_limited", "Muitas tentativas. Aguarde alguns minutos.", origin);
         }
         const email = cleanEmail(body.email);
@@ -659,8 +702,10 @@ function createApp(options = {}) {
             "Confira e-mail, código e nova senha (mínimo de 8 caracteres).", origin);
         }
         const reset = await store.getLatestReset(email);
+        const codeMatches = reset && tokenHashCandidates(`${email}:${code}`)
+          .some((hash) => safeEqual(reset.codeHash, hash));
         const invalid = !reset || reset.expiresAt <= now() || reset.attempts >= 5
-          || !safeEqual(reset.codeHash, sha256(`${email}:${code}`));
+          || !codeMatches;
         if (invalid) {
           if (reset && reset.expiresAt > now() && reset.attempts < 5) {
             await store.updateReset(reset.id, { attempts: (reset.attempts || 0) + 1 });
@@ -680,7 +725,9 @@ function createApp(options = {}) {
       const { account } = auth;
 
       if (method === "POST" && path === "/api/logout") {
-        await store.deleteSession(sha256(auth.token));
+        for (const hash of tokenHashCandidates(auth.token)) {
+          await store.deleteSession(hash);
+        }
         return send(res, 200, { ok: true }, origin);
       }
       if (method === "GET" && path === "/api/state") {

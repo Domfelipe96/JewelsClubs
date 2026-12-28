@@ -9,6 +9,13 @@
 credentials*.json
 *secret*
 *token*
+*.keystore
+*.jks
+id_rsa*
+id_ed25519*
+.netrc
+.aws/
+.gnupg/
 
 # Dependências e builds
 node_modules/

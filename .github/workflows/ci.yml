@@ -141,6 +141,20 @@ jobs:
           grep -q 'seu e-mail é usado só para login e' app.js
           grep -q 'Seu apelido aparece no ranking' app.js
           test "$(grep -c 'Projeto de fã, sem afiliação oficial com os clubes' app.js)" -ge 3
+          # Segurança: CSP no frontend, sem enumeração de contas,
+          # TOKEN_SECRET dedicado e dados do usuário escapados.
+          grep -q 'http-equiv="Content-Security-Policy"' index.html
+          grep -q "connect-src 'self' https://jewelsclubs-api.onrender.com" index.html
+          grep -q 'registration_unavailable' backend/src/app.js
+          if grep -Eq 'email_taken|nickname_taken' backend/src/app.js; then
+            echo "Resposta de cadastro enumerando contas voltou."
+            exit 1
+          fi
+          grep -q 'TOKEN_SECRET' render.yaml
+          grep -q '^TOKEN_SECRET=' .env.example
+          grep -q 'function esc(s)' app.js
+          grep -q 'esc(item.nickname)' app.js
+          grep -q 'esc(me.email' app.js
 
       - name: Conferir a sintaxe do backend
         run: |
