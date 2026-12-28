@@ -80,6 +80,9 @@ test("register, login, senha errada e sem token 401", async (t) => {
     body: { email: created.me.email, password: "senha-errada-1" },
   });
   assert.equal(wrong.status, 401);
+  // Erro exibido é data.message em português; data.error é só código técnico.
+  assert.equal(wrong.json.error, "invalid_credentials");
+  assert.equal(wrong.json.message, "E-mail ou senha incorretos.");
 
   const login = await req("POST", "/api/login", {
     body: { email: created.me.email, password: "senha-segura-1" },

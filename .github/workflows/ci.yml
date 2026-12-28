@@ -137,6 +137,15 @@ jobs:
           grep -q 'pode testar com dados fictícios. Use uma senha exclusiva deste teste' app.js
           grep -q 'demoBanner + tabsHtml + formHtml' app.js
           grep -q '.demo-banner{' styles.css
+          # Erro exibido é data.message em português, nunca o código
+          # técnico data.error; logout revoga a sessão no servidor.
+          grep -q 'new Error((data && data.message)' app.js
+          if grep -Eq 'new Error\(\(data && \(?data\.error' app.js; then
+            echo "Front exibindo codigo tecnico data.error em vez de data.message."
+            exit 1
+          fi
+          grep -q 'api("/api/logout", { method: "POST", body: {} })' app.js
+          grep -q '"/api/logout"' backend/src/app.js
           grep -q 'Acordando o servidor… pode levar alguns segundos na primeira vez' app.js
           grep -q 'function warmUpServer' app.js
           grep -q 'dataset.submitting' app.js

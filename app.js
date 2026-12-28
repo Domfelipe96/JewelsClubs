@@ -514,17 +514,22 @@ if (typeof document !== "undefined") {
       return res.text().then(function (text) {
         var data = null;
         try { data = text ? JSON.parse(text) : null; } catch (e) { /* não-JSON */ }
+        // Erro para a pessoa é sempre data.message (português); data.error
+        // é só o código técnico interno, guardado em err.code.
         if (res.status === 401) {
           setToken(null);
           state.me = null;
-          var err401 = new Error((data && data.error) || "Sua sessão expirou. Entre novamente.");
+          var err401 = new Error((data && data.message) || "Sua sessão expirou. Entre novamente.");
           err401.status = 401;
+          err401.code = data && data.error;
+          err401.data = data;
           throw err401;
         }
         if (!res.ok || (data && data.ok === false)) {
-          var err = new Error((data && (data.error || data.message)) ||
+          var err = new Error((data && data.message) ||
             "Algo deu errado (erro " + res.status + "). Tente novamente.");
           err.status = res.status;
+          err.code = data && data.error;
           err.data = data;
           throw err;
         }
@@ -648,12 +653,22 @@ if (typeof document !== "undefined") {
       btn.classList.toggle("active", btn.getAttribute("data-tab") === state.tab);
     });
   }
+  var loggingOut = false;
   document.getElementById("logoutBtn").addEventListener("click", function () {
-    if (game.active) return;
-    setToken(null);
-    state.me = null; state.profile = null; state.rankings = null; state.history = [];
-    toast("Você saiu. Até a próxima partida!");
-    renderAuth("login");
+    if (game.active || loggingOut) return;
+    loggingOut = true;
+    // Revoga a sessão no servidor antes de limpar o estado local;
+    // se a chamada falhar (sem rede, sessão já expirada), sai local mesmo assim.
+    var revoke = state.token
+      ? api("/api/logout", { method: "POST", body: {} }).catch(function () { /* sai local */ })
+      : Promise.resolve();
+    revoke.then(function () {
+      loggingOut = false;
+      setToken(null);
+      state.me = null; state.profile = null; state.rankings = null; state.history = [];
+      toast("Você saiu. Até a próxima partida!");
+      renderAuth("login");
+    });
   });
   tabbarEl.addEventListener("click", function (ev) {
     var btn = ev.target.closest(".tab-btn");

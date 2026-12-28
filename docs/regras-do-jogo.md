@@ -156,6 +156,11 @@ e sem corte. Nada de pedras/gemas genéricas; só clubes atuais do jogo
 - **Faixa demonstrativa:** login e cadastro exibem, antes do formulário,
   "Projeto demonstrativo — pode testar com dados fictícios. Use uma
   senha exclusiva deste teste, diferente das suas outras senhas."
+- **Erro em português e logout de verdade:** o front exibe sempre
+  `data.message` (mensagem em português da API), nunca o código técnico
+  `data.error`; sair pela interface chama `POST /api/logout` revogando
+  a sessão no servidor antes de limpar o estado local (se a chamada
+  falhar, sai local mesmo assim).
 - **Privacidade e fã:** o cadastro avisa que o e-mail é usado só para
   login/recuperação e que o apelido aparece no ranking; cadastro e
   rodapés exibem "Projeto de fã, sem afiliação oficial com os clubes".
